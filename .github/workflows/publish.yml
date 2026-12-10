@@ -1,0 +1,50 @@
+name: Build and Publish KuroStack Theme
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build themes and verify syntax
+        run: |
+          node scripts/build-themes.js
+          node --check src/svgFactory.js
+          node --check src/vfxEngine.js
+          node --check src/extension.js
+
+      - name: Run automated tests
+        run: node --test test/*.test.js
+
+      - name: Package VSIX
+        run: npx --yes @vscode/vsce package
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kurostack-manga-theme-vsix
+          path: "*.vsix"
+
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::warning::OVSX_PAT secret belum diset di GitHub Actions Secrets. Lewati publish ke Open VSX."
+            exit 0
+          fi
+          npx --yes ovsx publish *.vsix -p "$OVSX_PAT"
