@@ -1,0 +1,132 @@
+{
+  "name": "kurostack-manga-theme",
+  "displayName": "KuroStack Theme - Manga Themes",
+  "version": "0.1.0",
+  "publisher": "kuro-kage",
+  "author": {
+    "name": "Kuro Kage"
+  },
+  "license": "MIT",
+  "description": "Dark manga theme pack by Kuro Kage for Antigravity IDE and VS Code: 3 high-contrast themes, Manga Ink SVG file icons, and adaptive Japanese comic editor VFX.",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Themes",
+    "Other"
+  ],
+  "keywords": [
+    "kurostack",
+    "kuro-kage",
+    "manga",
+    "comic",
+    "dark",
+    "theme",
+    "icons",
+    "antigravity",
+    "vfx"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "id": "kurostack-seinen-ink-dark",
+        "label": "KuroStack: Seinen Ink Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kurostack-seinen-ink-dark.json"
+      },
+      {
+        "id": "kurostack-shonen-pop-dark",
+        "label": "KuroStack: Shonen Pop Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kurostack-shonen-pop-dark.json"
+      },
+      {
+        "id": "kurostack-screentone-night",
+        "label": "KuroStack: Screentone Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/kurostack-screentone-night.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "kurostack-manga-ink-icons",
+        "label": "KuroStack: Manga Ink Icons",
+        "path": "./icons/manga-ink-icons.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "kurostackManga.toggleVfx",
+        "title": "KuroStack Manga: Toggle Comic VFX"
+      },
+      {
+        "command": "kurostackManga.applyPreset",
+        "title": "KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)"
+      },
+      {
+        "command": "kurostackManga.previewVfx",
+        "title": "KuroStack Manga: Preview Comic VFX"
+      }
+    ],
+    "configuration": {
+      "title": "KuroStack Theme - Manga Themes",
+      "properties": {
+        "kurostackManga.vfx.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Japanese katakana comic VFX inside the editor."
+        },
+        "kurostackManga.vfx.onClick": {
+          "type": "boolean",
+          "default": true,
+          "description": "Trigger light katakana SFX when clicking inside the editor."
+        },
+        "kurostackManga.vfx.onSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Trigger impact katakana SFX when saving a file."
+        },
+        "kurostackManga.vfx.onPaste": {
+          "type": "boolean",
+          "default": true,
+          "description": "Trigger comic burst SFX on multi-line or large paste actions."
+        },
+        "kurostackManga.vfx.onDelete": {
+          "type": "boolean",
+          "default": true,
+          "description": "Trigger slash katakana SFX when deleting lines or blocks."
+        },
+        "kurostackManga.vfx.cooldownMs": {
+          "type": "number",
+          "default": 180,
+          "minimum": 50,
+          "maximum": 2000,
+          "description": "Minimum delay in milliseconds between consecutive click/edit VFX triggers."
+        },
+        "kurostackManga.vfx.durationMs": {
+          "type": "number",
+          "default": 550,
+          "minimum": 250,
+          "maximum": 1500,
+          "description": "Animation duration in milliseconds before each VFX fades out."
+        },
+        "kurostackManga.vfx.scale": {
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.6,
+          "maximum": 1.8,
+          "description": "Size multiplier for the comic VFX overlay."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build:themes": "node scripts/build-themes.js",
+    "test": "node --test test/*.test.js",
+    "package": "npx --yes @vscode/vsce package --allow-missing-repository"
+  }
+}

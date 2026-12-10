@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <path d="M6.5 4H15.5L20 8.5V21.5H6.5V4Z" fill="#0B0B0E"/>
+  <path d="M4.5 2.5H14L18.5 7V20H4.5V2.5Z" fill="#FF4D6D" stroke="#0B0B0E" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M14 2.5V7H18.5Z" fill="#F2F2F7" stroke="#0B0B0E" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M6 4.2H12.8" stroke="#F2F2F7" stroke-opacity="0.5" stroke-width="1"/>
+  <text x="11.5" y="16.8" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="5.4" letter-spacing="-0.3" fill="#FFFFFF">NPM</text>
+</svg>
