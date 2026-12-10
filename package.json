@@ -7,6 +7,11 @@
     "name": "Kuro Kage"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MaulanaASetiawan/kurostack-manga-themes.git"
+  },
+  "homepage": "https://github.com/MaulanaASetiawan/kurostack-manga-themes#readme",
   "description": "Dark manga theme pack by Kuro Kage for Antigravity IDE and VS Code: 3 high-contrast themes, Manga Ink SVG file icons, and adaptive Japanese comic editor VFX.",
   "engines": {
     "vscode": "^1.85.0"
@@ -127,6 +132,6 @@
   "scripts": {
     "build:themes": "node scripts/build-themes.js",
     "test": "node --test test/*.test.js",
-    "package": "npx --yes @vscode/vsce package --allow-missing-repository"
+    "package": "npx --yes @vscode/vsce package"
   }
 }
