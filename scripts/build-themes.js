@@ -444,6 +444,7 @@ function buildThemeJson(p) {
       'gitDecoration.deletedResourceForeground': ui.gitDeleted,
       'gitDecoration.untrackedResourceForeground': ui.gitUntracked,
       'gitDecoration.ignoredResourceForeground': ui.mutedFg,
+      'kurostackManga.explorerSfxForeground': ui.accentSecondary,
 
       'terminal.background': ui.panelBg,
       'terminal.foreground': ui.editorFg,

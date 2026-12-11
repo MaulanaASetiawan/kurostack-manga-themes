@@ -23,9 +23,7 @@ jobs:
       - name: Build themes and verify syntax
         run: |
           node scripts/build-themes.js
-          node --check src/svgFactory.js
-          node --check src/vfxEngine.js
-          node --check src/extension.js
+          for f in src/*.js; do node --check "$f"; done
 
       - name: Run automated tests
         run: node --test test/*.test.js
@@ -47,4 +45,5 @@ jobs:
             echo "::warning::OVSX_PAT secret belum diset di GitHub Actions Secrets. Lewati publish ke Open VSX."
             exit 0
           fi
+          npx --yes ovsx create-namespace maulanaasetiawan -p "$OVSX_PAT" || true
           npx --yes ovsx publish *.vsix -p "$OVSX_PAT"

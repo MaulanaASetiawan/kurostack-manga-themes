@@ -1,8 +1,9 @@
 {
   "name": "kurostack-manga-theme",
   "displayName": "KuroStack Theme - Manga Themes",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "maulanaasetiawan",
+  "icon": "assets/icon.png",
   "author": {
     "name": "Kuro Kage"
   },
@@ -12,7 +13,7 @@
     "url": "https://github.com/MaulanaASetiawan/kurostack-manga-themes.git"
   },
   "homepage": "https://github.com/MaulanaASetiawan/kurostack-manga-themes#readme",
-  "description": "Dark manga theme pack by Kuro Kage for Antigravity IDE and VS Code: 3 high-contrast themes, Manga Ink SVG file icons, and adaptive Japanese comic editor VFX.",
+  "description": "Dark manga theme pack by Kuro Kage for Antigravity IDE and VS Code: 3 high-contrast themes, Manga Ink SVG file icons, and a floating click-through Aseprite samurai duel overlay.",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -29,7 +30,7 @@
     "theme",
     "icons",
     "antigravity",
-    "vfx"
+    "pixel-art"
   ],
   "main": "./src/extension.js",
   "activationEvents": [
@@ -63,68 +64,77 @@
         "path": "./icons/manga-ink-icons.json"
       }
     ],
+    "colors": [
+      {
+        "id": "kurostackManga.explorerSfxForeground",
+        "description": "Foreground color for temporary Japanese Katakana SFX badges in Explorer.",
+        "defaults": {
+          "dark": "#FFD166",
+          "light": "#B81D3A",
+          "highContrast": "#FFE600"
+        }
+      }
+    ],
     "commands": [
       {
-        "command": "kurostackManga.toggleVfx",
-        "title": "KuroStack Manga: Toggle Comic VFX"
+        "command": "kurostackManga.toggleOverlay",
+        "title": "KuroStack Manga: Toggle Floating Overlay & SFX"
+      },
+      {
+        "command": "kurostackManga.moveOverlay",
+        "title": "KuroStack Manga: Move Floating Overlay Position"
+      },
+      {
+        "command": "kurostackManga.triggerClash",
+        "title": "KuroStack Manga: Trigger Samurai Clash"
       },
       {
         "command": "kurostackManga.applyPreset",
         "title": "KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)"
       },
       {
-        "command": "kurostackManga.previewVfx",
-        "title": "KuroStack Manga: Preview Comic VFX"
+        "command": "kurostackManga.setupUiCss",
+        "title": "KuroStack Manga: Setup Manga UI Animations (CSS)"
       }
     ],
     "configuration": {
       "title": "KuroStack Theme - Manga Themes",
       "properties": {
-        "kurostackManga.vfx.enabled": {
+        "kurostackManga.overlay.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Enable Japanese katakana comic VFX inside the editor."
+          "description": "Enable the floating click-through Aseprite samurai duel overlay and manga SFX (Windows)."
         },
-        "kurostackManga.vfx.onClick": {
+        "kurostackManga.overlay.position": {
+          "type": "string",
+          "enum": [
+            "explorer-bottom",
+            "bottom-right",
+            "bottom-center",
+            "top-bar"
+          ],
+          "default": "explorer-bottom",
+          "description": "Where the floating Kuro vs Kage samurai duel sits over the IDE window."
+        },
+        "kurostackManga.overlay.statusBarSfx": {
           "type": "boolean",
           "default": true,
-          "description": "Trigger light katakana SFX when clicking inside the editor."
+          "description": "Flash compact Katakana SFX in the bottom Status Bar on file switch, terminal switch, and save."
         },
-        "kurostackManga.vfx.onSave": {
+        "kurostackManga.overlay.explorerBadge": {
           "type": "boolean",
           "default": true,
-          "description": "Trigger impact katakana SFX when saving a file."
+          "description": "Flash a 2-character Japanese Katakana badge next to the file in Explorer on open, save, paste, or delete."
         },
-        "kurostackManga.vfx.onPaste": {
+        "kurostackManga.overlay.uiMotion": {
           "type": "boolean",
           "default": true,
-          "description": "Trigger comic burst SFX on multi-line or large paste actions."
+          "description": "Show manga tab-bar ink sweeps on file switch and outer-corner speedlines on save/clash (Windows floating overlay)."
         },
-        "kurostackManga.vfx.onDelete": {
+        "kurostackManga.uiAnimations.focusDimming": {
           "type": "boolean",
-          "default": true,
-          "description": "Trigger slash katakana SFX when deleting lines or blocks."
-        },
-        "kurostackManga.vfx.cooldownMs": {
-          "type": "number",
-          "default": 180,
-          "minimum": 50,
-          "maximum": 2000,
-          "description": "Minimum delay in milliseconds between consecutive click/edit VFX triggers."
-        },
-        "kurostackManga.vfx.durationMs": {
-          "type": "number",
-          "default": 550,
-          "minimum": 250,
-          "maximum": 1500,
-          "description": "Animation duration in milliseconds before each VFX fades out."
-        },
-        "kurostackManga.vfx.scale": {
-          "type": "number",
-          "default": 1.0,
-          "minimum": 0.6,
-          "maximum": 1.8,
-          "description": "Size multiplier for the comic VFX overlay."
+          "default": false,
+          "description": "Dim inactive editor splits in the generated KuroStack Manga UI CSS stylesheet."
         }
       }
     }

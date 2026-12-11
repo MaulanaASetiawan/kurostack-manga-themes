@@ -1,5 +1,6 @@
 test/**
 scripts/**
+assets/aseprite/**
 .github/**
 .git/**
 *.vsix

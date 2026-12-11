@@ -167,6 +167,7 @@
     "gitDecoration.deletedResourceForeground": "#FF5CE1",
     "gitDecoration.untrackedResourceForeground": "#00E5FF",
     "gitDecoration.ignoredResourceForeground": "#9AA6D4",
+    "kurostackManga.explorerSfxForeground": "#00E5FF",
     "terminal.background": "#101327",
     "terminal.foreground": "#F5F7FF",
     "terminalCursor.foreground": "#00E5FF",
