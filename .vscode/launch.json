@@ -1,0 +1,26 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run KuroStack Extension (Dev Host)",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}"
+      ]
+    },
+    {
+      "name": "Run Unit Tests",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": [
+        "--test"
+      ],
+      "args": [
+        "${workspaceFolder}/test/duel-system.test.js",
+        "${workspaceFolder}/test/validate-themes.test.js"
+      ],
+      "console": "integratedTerminal"
+    }
+  ]
+}

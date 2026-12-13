@@ -5,3 +5,4 @@ assets/aseprite/**
 .git/**
 *.vsix
 .gitignore
+.vscode/**

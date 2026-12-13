@@ -142,6 +142,8 @@
   "scripts": {
     "build:themes": "node scripts/build-themes.js",
     "test": "node --test test/*.test.js",
-    "package": "npx --yes @vscode/vsce package"
+    "verify": "node scripts/build-themes.js && node --test test/*.test.js",
+    "package": "npx --yes @vscode/vsce package",
+    "release:local": "npm run verify && npm run package"
   }
 }

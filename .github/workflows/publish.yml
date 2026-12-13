@@ -40,7 +40,18 @@ jobs:
           name: kurostack-manga-theme-vsix
           path: "*.vsix"
 
+      - name: Verify release tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          PKG_VER="v$(node -p "require('./package.json').version")"
+          TAG_VER="${GITHUB_REF_NAME}"
+          if [ "$PKG_VER" != "$TAG_VER" ]; then
+            echo "::error::Tag ($TAG_VER) tidak cocok dengan version di package.json ($PKG_VER)."
+            exit 1
+          fi
+
       - name: Publish to Open VSX
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
@@ -52,4 +63,5 @@ jobs:
           npx --yes ovsx publish *.vsix --skip-duplicate -p "$OVSX_PAT"
 
       - name: Publish to Visual Studio Marketplace
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: npx --yes @vscode/vsce publish --oidc --skip-duplicate --packagePath *.vsix
