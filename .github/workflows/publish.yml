@@ -11,6 +11,9 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,4 +49,7 @@ jobs:
             exit 0
           fi
           npx --yes ovsx create-namespace maulanaasetiawan -p "$OVSX_PAT" || true
-          npx --yes ovsx publish *.vsix -p "$OVSX_PAT"
+          npx --yes ovsx publish *.vsix --skip-duplicate -p "$OVSX_PAT"
+
+      - name: Publish to Visual Studio Marketplace
+        run: npx --yes @vscode/vsce publish --oidc --skip-duplicate --packagePath *.vsix
