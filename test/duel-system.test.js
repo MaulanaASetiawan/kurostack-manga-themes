@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { EventEmitter } = require('node:events');
 
 const {
@@ -22,13 +23,25 @@ const {
 const {
   ALLOWED_POSITIONS,
   normalizePosition,
+  normalizeSidebarSide,
   serializeOverlayPayload,
   buildOverlayArgs,
   FloatingOverlayController,
 } = require('../src/floatingOverlay');
 const {
-  toFileUri,
+  MARKER_START,
+  MARKER_END,
   generateMangaUiCss,
+  findWorkbenchHtml,
+  isWorkbenchPatched,
+  isPermissionError,
+  buildElevatedOpsScript,
+  enableWorkbenchUiCss,
+  enableWorkbenchUiCssElevated,
+  disableWorkbenchUiCss,
+  disableWorkbenchUiCssElevated,
+  restoreWorkbenchBackup,
+  restoreWorkbenchBackupElevated,
 } = require('../src/mangaCssGenerator');
 
 const SPRITES_DIR = path.join(__dirname, '..', 'assets', 'sprites');
@@ -49,6 +62,10 @@ test('exported 48x48 Aseprite PNG spritesheets exist with valid headers and exac
   const expected = [
     ['kuro-samurai.png', 672, 48],
     ['kage-samurai.png', 672, 48],
+    ['kuro-awakened.png', 672, 48],
+    ['kage-awakened.png', 672, 48],
+    ['kuro-stage3.png', 672, 48],
+    ['kage-stage3.png', 672, 48],
     ['manga-vfx.png', 576, 48],
   ];
 
@@ -71,12 +88,14 @@ test('package.json removes docked views and configures floating overlay commands
   assert.equal(iconDims.height, 256);
   assert.equal(pkg.contributes.views, undefined, 'Docked contributes.views must be removed');
   assert.ok(pkg.contributes.configuration.properties['kurostackManga.overlay.enabled']);
-  assert.ok(pkg.contributes.configuration.properties['kurostackManga.overlay.position']);
+  assert.equal(pkg.contributes.configuration.properties['kurostackManga.overlay.position'].default, 'top-bar');
   assert.ok(pkg.contributes.configuration.properties['kurostackManga.overlay.uiMotion']);
   assert.ok(pkg.contributes.configuration.properties['kurostackManga.uiAnimations.focusDimming']);
   const cmdIds = pkg.contributes.commands.map((c) => c.command);
   assert.ok(cmdIds.includes('kurostackManga.toggleOverlay'));
   assert.ok(cmdIds.includes('kurostackManga.moveOverlay'));
+  assert.ok(cmdIds.includes('kurostackManga.triggerAwakening'));
+  assert.ok(cmdIds.includes('kurostackManga.triggerFinalForm'));
   assert.ok(cmdIds.includes('kurostackManga.setupUiCss'));
 });
 
@@ -94,7 +113,7 @@ test('themePalettes resolves themes, file tags, SFX pools, and significant edit 
   assert.equal(extractFileTag('index.js'), '.JS');
   assert.equal(extractFileTag('Makefile'), '');
 
-  for (const kind of ['file', 'terminal', 'save', 'paste', 'delete', 'clash']) {
+  for (const kind of ['file', 'terminal', 'save', 'paste', 'delete', 'clash', 'awaken', 'finalForm']) {
     const sfx = pickSfx(kind, () => 0);
     assert.equal(sfx, SFX_POOLS[kind][0]);
   }
@@ -183,18 +202,24 @@ test('ExplorerBadgeProvider flashes <=2 char Katakana badges and cleans up clean
 
 test('FloatingOverlayController spawns Windows WPF process, streams JSON events, and handles non-Windows safely', () => {
   assert.equal(normalizePosition('top-bar'), 'top-bar');
-  assert.equal(normalizePosition('invalid-pos'), 'explorer-bottom');
+  assert.equal(normalizePosition('invalid-pos'), 'top-bar');
   assert.equal(ALLOWED_POSITIONS.length, 4);
+  assert.equal(normalizeSidebarSide('right'), 'right');
+  assert.equal(normalizeSidebarSide('left'), 'left');
+  assert.equal(normalizeSidebarSide('unknown'), 'left');
 
   const args = buildOverlayArgs({
     scriptPath: 'C:\\ext\\overlay\\kurostack-overlay.ps1',
     spritesDir: 'C:\\ext\\assets\\sprites',
     position: 'bottom-right',
+    sidebarSide: 'right',
     palette: THEME_PALETTES['KuroStack: Shonen Pop Dark'],
   });
   assert.ok(args.includes('-STA'));
   assert.equal(args.includes('-WindowStyle'), false);
   assert.ok(args.includes('bottom-right'));
+  assert.ok(args.includes('-SidebarSide'));
+  assert.equal(args[args.indexOf('-SidebarSide') + 1], 'right');
   assert.ok(args.includes('#00E5FF'));
 
   const nonWin = new FloatingOverlayController({
@@ -253,6 +278,8 @@ test('FloatingOverlayController spawns Windows WPF process, streams JSON events,
   assert.equal(winCtrl.updateFocus(true), true);
   assert.equal(winCtrl.updateUiMotion(false), true);
   assert.equal(winCtrl.updateUiMotion(true), true);
+  assert.equal(winCtrl.updateSidebarSide('right'), true);
+  assert.equal(winCtrl.chargeCombo(1), true);
 
   const parsed = writes.map((line) => JSON.parse(line.trim()));
   assert.deepEqual(parsed[0], { type: 'action', kind: 'file', sfx: 'カチッ!', tag: '.JS' });
@@ -263,6 +290,8 @@ test('FloatingOverlayController spawns Windows WPF process, streams JSON events,
   assert.deepEqual(parsed[4], { type: 'focus', focused: true });
   assert.deepEqual(parsed[5], { type: 'uiMotion', enabled: false });
   assert.deepEqual(parsed[6], { type: 'uiMotion', enabled: true });
+  assert.deepEqual(parsed[7], { type: 'sidebarSide', side: 'right' });
+  assert.deepEqual(parsed[8], { type: 'charge', amount: 1 });
 
   const encodedKatakana = serializeOverlayPayload({ type: 'action', sfx: 'カチッ!' });
   assert.match(encodedKatakana, /^[\x00-\x7F]+$/);
@@ -287,6 +316,14 @@ test('FloatingOverlayController spawns Windows WPF process, streams JSON events,
     'Spawn-ShockwaveRing',
     'Spawn-BorderPulse',
     'Spawn-AmbientEmber',
+    'Spawn-EnergyWave',
+    'Spawn-BeamClash',
+    'Spawn-LightningBolt',
+    'Spawn-JudgementSlashes',
+    'Spawn-EnergyPillar',
+    'Spawn-OrbVolley',
+    'Start-Awakening',
+    'Start-Stage3',
   ]) {
     assert.ok(overlayPs1.includes(fnName), `Missing VFX helper ${fnName}`);
   }
@@ -299,6 +336,14 @@ test('FloatingOverlayController spawns Windows WPF process, streams JSON events,
     'heavy_clash',
     'twin_blade_cyclone',
     'counter_parry_finisher',
+    'crimson_getsuga_barrage',
+    'bankai_beam_clash',
+    'raijin_thunder_drop',
+    'asura_raijin_judgement',
+    'susanoo_raijin_domain',
+    'oni_odachi_cataclysm',
+    'raijin_taiko_barrage',
+    'celestial_eclipse_finisher',
   ]) {
     assert.ok(overlayPs1.includes(moveName), `Missing combat move ${moveName}`);
   }
@@ -306,6 +351,26 @@ test('FloatingOverlayController spawns Windows WPF process, streams JSON events,
   winCtrl.dispose();
   assert.equal(ended, true);
   assert.equal(winCtrl.isRunning, false);
+});
+
+test('overlay and extension track sidebar side and top/right burst placement', () => {
+  const overlayPs1 = fs.readFileSync(
+    path.join(__dirname, '..', 'overlay', 'kurostack-overlay.ps1'),
+    'utf8'
+  );
+  const extensionJs = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'extension.js'),
+    'utf8'
+  );
+
+  assert.ok(overlayPs1.includes('$SidebarSide'));
+  assert.ok(overlayPs1.includes('$type -eq "sidebarSide"'));
+  assert.ok(overlayPs1.includes('$type -eq "charge"'));
+  assert.ok(overlayPs1.includes('Add-CombatCharge'));
+  assert.ok(overlayPs1.includes('$inRightSidebar'));
+  assert.ok(overlayPs1.includes('$state.DuelY + $state.ArenaH'));
+  assert.ok(extensionJs.includes('workbench.sideBar.location'));
+  assert.ok(extensionJs.includes('chargeCombo'));
 });
 
 test('mangaCssGenerator builds theme-synced UI CSS with focus dimming and reduced-motion support', () => {
@@ -337,9 +402,119 @@ test('mangaCssGenerator builds theme-synced UI CSS with focus dimming and reduce
   assert.ok(dimmedCss.includes('Focus Dimming'));
   assert.ok(dimmedCss.includes('opacity: 0.78'));
 
-  const fileUri = toFileUri(path.join(__dirname, 'kurostack-manga-ui.css'));
-  assert.ok(fileUri.startsWith('file:///'));
-  assert.ok(fileUri.endsWith('/kurostack-manga-ui.css'));
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kurostack-wb-'));
+  try {
+    const wbDir = path.join(tmpRoot, 'out', 'vs', 'code', 'electron-sandbox', 'workbench');
+    fs.mkdirSync(wbDir, { recursive: true });
+    const htmlPath = path.join(wbDir, 'workbench.esm.html');
+    const originalHtml = '<!doctype html><html><head><!-- OTHER-EXT --><title>IDE</title>\n</head><body></body></html>';
+    fs.writeFileSync(htmlPath, originalHtml, 'utf8');
+
+    assert.equal(findWorkbenchHtml(tmpRoot), htmlPath);
+    assert.equal(isWorkbenchPatched(tmpRoot), false);
+
+    const enabledRes = enableWorkbenchUiCss(tmpRoot, {
+      themeName: 'KuroStack: Seinen Ink Dark',
+      focusDimming: false,
+    });
+    assert.equal(enabledRes.htmlPath, htmlPath);
+    assert.equal(fs.readFileSync(enabledRes.backupPath, 'utf8'), originalHtml);
+    assert.equal(isWorkbenchPatched(tmpRoot), true);
+    const patchedFirst = fs.readFileSync(htmlPath, 'utf8');
+    assert.ok(patchedFirst.includes('<style id="kurostack-manga-ui">'));
+    assert.ok(patchedFirst.includes('<!-- OTHER-EXT -->'));
+    assert.ok(patchedFirst.indexOf(MARKER_END) < patchedFirst.indexOf('</head>'));
+
+    // Re-applying with a new theme stays idempotent and keeps the clean original backup.
+    enableWorkbenchUiCss(tmpRoot, {
+      themeName: 'KuroStack: Shonen Pop Dark',
+      focusDimming: true,
+    });
+    const patchedSecond = fs.readFileSync(htmlPath, 'utf8');
+    assert.equal(patchedSecond.split(MARKER_START).length - 1, 1);
+    assert.ok(patchedSecond.includes('#00E5FF'));
+    assert.equal(fs.readFileSync(enabledRes.backupPath, 'utf8'), originalHtml);
+
+    const disabledRes = disableWorkbenchUiCss(tmpRoot);
+    assert.equal(disabledRes.changed, true);
+    assert.equal(isWorkbenchPatched(tmpRoot), false);
+    assert.equal(fs.readFileSync(htmlPath, 'utf8'), originalHtml);
+
+    enableWorkbenchUiCss(tmpRoot, { themeName: 'KuroStack: Screentone Night' });
+    const restoredRes = restoreWorkbenchBackup(tmpRoot);
+    assert.equal(restoredRes.restoredFromBackup, true);
+    assert.equal(fs.readFileSync(htmlPath, 'utf8'), originalHtml);
+    assert.equal(fs.existsSync(enabledRes.backupPath), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('mangaCssGenerator elevated UAC fallback builds valid scripts and cleans staging files', async () => {
+  assert.equal(isPermissionError({ code: 'EPERM' }), true);
+  assert.equal(isPermissionError({ code: 'EACCES' }), true);
+  assert.equal(isPermissionError({ code: 'ENOENT' }), false);
+
+  const psScript = buildElevatedOpsScript([
+    { kind: 'copy', from: "C:\\tmp\\a'b.html", to: 'C:\\Program Files\\Antigravity\\workbench.html' },
+    { kind: 'remove', target: "C:\\tmp\\old'file.bak" },
+  ]);
+  assert.ok(psScript.includes("Copy-Item -LiteralPath 'C:\\tmp\\a''b.html'"));
+  assert.ok(psScript.includes("Remove-Item -LiteralPath 'C:\\tmp\\old''file.bak'"));
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kurostack-uac-test-'));
+  try {
+    const wbDir = path.join(tmpRoot, 'out', 'vs', 'code', 'electron-sandbox', 'workbench');
+    fs.mkdirSync(wbDir, { recursive: true });
+    const htmlPath = path.join(wbDir, 'workbench.esm.html');
+    const originalHtml = '<!doctype html><html><head><title>IDE</title></head><body></body></html>';
+    fs.writeFileSync(htmlPath, originalHtml, 'utf8');
+
+    const seenArgs = [];
+    const execElevatedMock = (_cmd, args) => {
+      seenArgs.push(args);
+      const child = new EventEmitter();
+      const match = /-File','([^']+)'/.exec(args.join(' '));
+      assert.ok(match, 'Expected -File path in Start-Process arguments');
+      const generatedPsPath = match[1].replace(/''/g, "'");
+      const scriptText = fs.readFileSync(generatedPsPath, 'utf8');
+      for (const line of scriptText.split(/\r?\n/)) {
+        const cp = /^Copy-Item -LiteralPath '(.+)' -Destination '(.+)' -Force$/.exec(line);
+        if (cp) {
+          fs.copyFileSync(cp[1].replace(/''/g, "'"), cp[2].replace(/''/g, "'"));
+          continue;
+        }
+        const rm = /^if \(Test-Path -LiteralPath '(.+)'\) \{ Remove-Item/.exec(line);
+        if (rm) {
+          fs.rmSync(rm[1].replace(/''/g, "'"), { force: true });
+        }
+      }
+      queueMicrotask(() => child.emit('close', 0));
+      return child;
+    };
+
+    const res = await enableWorkbenchUiCssElevated(
+      tmpRoot,
+      { themeName: 'KuroStack: Shonen Pop Dark' },
+      { spawnFn: execElevatedMock }
+    );
+    assert.equal(res.htmlPath, htmlPath);
+    assert.ok(seenArgs[0].some((a) => a.includes('-Verb RunAs')));
+    assert.equal(isWorkbenchPatched(tmpRoot), true);
+    assert.equal(fs.readFileSync(res.backupPath, 'utf8'), originalHtml);
+
+    await disableWorkbenchUiCssElevated(tmpRoot, { spawnFn: execElevatedMock });
+    assert.equal(isWorkbenchPatched(tmpRoot), false);
+    assert.equal(fs.readFileSync(htmlPath, 'utf8'), originalHtml);
+
+    await enableWorkbenchUiCssElevated(tmpRoot, { themeName: 'KuroStack: Seinen Ink Dark' }, { spawnFn: execElevatedMock });
+    const restored = await restoreWorkbenchBackupElevated(tmpRoot, { spawnFn: execElevatedMock });
+    assert.equal(restored.restoredFromBackup, true);
+    assert.equal(fs.existsSync(res.backupPath), false);
+    assert.equal(fs.readFileSync(htmlPath, 'utf8'), originalHtml);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
 
 test('README links existing valid GIF demos with zero em or en dashes', () => {

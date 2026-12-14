@@ -1,7 +1,7 @@
 {
   "name": "kurostack-manga-theme",
   "displayName": "KuroStack Theme - Manga Themes",
-  "version": "0.1.1",
+  "version": "0.2.1",
   "publisher": "maulanaasetiawan",
   "icon": "assets/icon.png",
   "author": {
@@ -89,12 +89,20 @@
         "title": "KuroStack Manga: Trigger Samurai Clash"
       },
       {
+        "command": "kurostackManga.triggerAwakening",
+        "title": "KuroStack Manga: Trigger Dual Awakening (Stage 2 Bankai)"
+      },
+      {
+        "command": "kurostackManga.triggerFinalForm",
+        "title": "KuroStack Manga: Trigger Final Form (Stage 3 Transcendent)"
+      },
+      {
         "command": "kurostackManga.applyPreset",
         "title": "KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)"
       },
       {
         "command": "kurostackManga.setupUiCss",
-        "title": "KuroStack Manga: Setup Manga UI Animations (CSS)"
+        "title": "KuroStack Manga: Manga UI Animations (Enable / Disable / Restore)"
       }
     ],
     "configuration": {
@@ -113,7 +121,7 @@
             "bottom-center",
             "top-bar"
           ],
-          "default": "explorer-bottom",
+          "default": "top-bar",
           "description": "Where the floating Kuro vs Kage samurai duel sits over the IDE window."
         },
         "kurostackManga.overlay.statusBarSfx": {
@@ -134,13 +142,14 @@
         "kurostackManga.uiAnimations.focusDimming": {
           "type": "boolean",
           "default": false,
-          "description": "Dim inactive editor splits in the generated KuroStack Manga UI CSS stylesheet."
+          "description": "Dim inactive editor splits when built-in KuroStack Manga UI Animations are enabled."
         }
       }
     }
   },
   "scripts": {
     "build:themes": "node scripts/build-themes.js",
+    "build:icons": "node scripts/build-icons.js",
     "test": "node --test test/*.test.js",
     "verify": "node scripts/build-themes.js && node --test test/*.test.js",
     "package": "npx --yes @vscode/vsce package",

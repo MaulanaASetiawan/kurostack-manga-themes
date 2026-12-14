@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path d="M6.5 4H15.5L20 8.5V21.5H6.5V4Z" fill="#0B0B0E"/>
-  <path d="M4.5 2.5H14L18.5 7V20H4.5V2.5Z" fill="#FF6B8B" stroke="#0B0B0E" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M14 2.5V7H18.5Z" fill="#F2F2F7" stroke="#0B0B0E" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M6 4.2H12.8" stroke="#F2F2F7" stroke-opacity="0.5" stroke-width="1"/>
-  <text x="11.5" y="16.8" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="6.6" letter-spacing="-0.3" fill="#FFFFFF">JV</text>
+<path d="M9.6 6.6C8.8 5.2 10.8 4.4 9.9 2.8M13.6 6.6C12.8 5.2 14.8 4.4 13.9 2.8" stroke="#FFD166" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+      <path d="M5.6 9.0H16.2V14.2C16.2 17.0 14.0 18.8 10.9 18.8C7.8 18.8 5.6 17.0 5.6 14.2V9.0Z" fill="#FF6B8B" stroke="#08080C" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M16.2 10.2H18.2C19.5 10.2 20.2 11.0 20.2 12.2C20.2 13.4 19.5 14.2 18.2 14.2H16.2" stroke="#FF6B8B" stroke-width="1.8" fill="none"/>
+      <path d="M4.2 20.4H17.6" stroke="#73D4F8" stroke-width="2.0" stroke-linecap="round"/>
 </svg>

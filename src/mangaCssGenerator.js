@@ -1,16 +1,19 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+const { spawn } = require('node:child_process');
 const { resolveThemePalette } = require('./themePalettes');
 
-/**
- * Converts a local filesystem path to a standard file:/// URI string.
- */
-function toFileUri(filePath) {
-  return pathToFileURL(path.resolve(filePath)).href;
-}
+const MARKER_START = '<!-- KUROSTACK-MANGA-UI-START -->';
+const MARKER_END = '<!-- KUROSTACK-MANGA-UI-END -->';
+const WORKBENCH_CANDIDATES = [
+  path.join('out', 'vs', 'code', 'electron-sandbox', 'workbench', 'workbench.esm.html'),
+  path.join('out', 'vs', 'code', 'electron-sandbox', 'workbench', 'workbench.html'),
+  path.join('out', 'vs', 'code', 'electron-browser', 'workbench', 'workbench.esm.html'),
+  path.join('out', 'vs', 'code', 'electron-browser', 'workbench', 'workbench.html'),
+];
 
 /**
  * Builds the theme-synced KuroStack Manga UI CSS stylesheet for IDE workbench chrome.
@@ -281,21 +284,233 @@ ${focusRule}
 }
 
 /**
- * Generates and saves kurostack-manga-ui.css inside targetDir.
+ * Locates the active IDE workbench HTML file under appRoot.
  */
-function writeMangaUiCss(targetDir, { themeName, focusDimming = false } = {}) {
-  fs.mkdirSync(targetDir, { recursive: true });
-  const cssPath = path.join(targetDir, 'kurostack-manga-ui.css');
-  const css = generateMangaUiCss({ themeName, focusDimming });
-  fs.writeFileSync(cssPath, css, 'utf8');
+function findWorkbenchHtml(appRoot) {
+  if (!appRoot) return null;
+  for (const rel of WORKBENCH_CANDIDATES) {
+    const candidate = path.join(appRoot, rel);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Removes only the KuroStack style block from workbench HTML, preserving other edits.
+ */
+function stripInjectedBlock(html) {
+  const start = html.indexOf(MARKER_START);
+  if (start === -1) return html;
+  const end = html.indexOf(MARKER_END, start);
+  if (end === -1) return html;
+  const cutStart = start > 0 && html[start - 1] === '\n' ? start - 1 : start;
+  return html.slice(0, cutStart) + html.slice(end + MARKER_END.length);
+}
+
+/**
+ * Returns true if the IDE workbench HTML currently contains the KuroStack block.
+ */
+function isWorkbenchPatched(appRoot) {
+  const htmlPath = findWorkbenchHtml(appRoot);
+  if (!htmlPath) return false;
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  return html.includes(MARKER_START) && html.includes(MARKER_END);
+}
+
+function requireWorkbenchHtml(appRoot) {
+  const htmlPath = findWorkbenchHtml(appRoot);
+  if (!htmlPath) {
+    throw new Error('File workbench HTML IDE tidak ditemukan di appRoot.');
+  }
+  return htmlPath;
+}
+
+function psSingleQuote(str) {
+  return String(str).replace(/'/g, "''");
+}
+
+function isPermissionError(err) {
+  return Boolean(err && (err.code === 'EACCES' || err.code === 'EPERM'));
+}
+
+function buildElevatedOpsScript(ops) {
+  const lines = ["$ErrorActionPreference = 'Stop'"];
+  for (const op of ops) {
+    if (op.kind === 'copy') {
+      lines.push(
+        `Copy-Item -LiteralPath '${psSingleQuote(op.from)}' -Destination '${psSingleQuote(op.to)}' -Force`
+      );
+    } else if (op.kind === 'remove') {
+      const target = psSingleQuote(op.target);
+      lines.push(`if (Test-Path -LiteralPath '${target}') { Remove-Item -LiteralPath '${target}' -Force }`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function runElevatedPowerShellOps(ops, { spawnFn = spawn } = {}) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kurostack-uac-'));
+  const scriptPath = path.join(tmpDir, 'apply-workbench.ps1');
+  fs.writeFileSync(scriptPath, buildElevatedOpsScript(ops), 'utf8');
+
+  try {
+    await new Promise((resolve, reject) => {
+      const args = [
+        '-NoProfile',
+        '-Command',
+        `$p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${psSingleQuote(scriptPath)}'; exit $p.ExitCode`,
+      ];
+      const child = spawnFn('powershell.exe', args, { stdio: 'ignore', windowsHide: true });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) {
+          resolve();
+        } else {
+          reject(new Error(`Izin Administrator (UAC) dibatalkan atau gagal (exit code ${code}).`));
+        }
+      });
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function planWorkbenchEnable(appRoot, { themeName, focusDimming = false } = {}) {
+  const htmlPath = requireWorkbenchHtml(appRoot);
+  const clean = stripInjectedBlock(fs.readFileSync(htmlPath, 'utf8'));
+  let anchor = clean.lastIndexOf('</head>');
+  if (anchor === -1) anchor = clean.lastIndexOf('</html>');
+  if (anchor === -1) {
+    throw new Error('Format workbench HTML tidak dikenali.');
+  }
+
+  const backupPath = `${htmlPath}.kurostack.bak`;
+  const needsBackup = !fs.existsSync(backupPath);
+  const safeCss = generateMangaUiCss({ themeName, focusDimming }).replace(/<\/style/gi, '<\\/style');
+  const block = `\n${MARKER_START}\n<style id="kurostack-manga-ui">\n${safeCss}</style>\n${MARKER_END}`;
   return {
-    cssPath,
-    cssUri: toFileUri(cssPath),
+    htmlPath,
+    backupPath,
+    needsBackup,
+    clean,
+    updated: clean.slice(0, anchor) + block + clean.slice(anchor),
   };
 }
 
+function planWorkbenchDisable(appRoot) {
+  const htmlPath = requireWorkbenchHtml(appRoot);
+  const raw = fs.readFileSync(htmlPath, 'utf8');
+  const cleaned = stripInjectedBlock(raw);
+  return { htmlPath, changed: cleaned !== raw, cleaned };
+}
+
+/**
+ * Injects theme-synced KuroStack UI CSS directly into workbench HTML with backup.
+ */
+// shortcut: does not patch product.json checksums, upgrade if users want the corrupt-installation notice hidden automatically
+function enableWorkbenchUiCss(appRoot, { themeName, focusDimming = false } = {}) {
+  const plan = planWorkbenchEnable(appRoot, { themeName, focusDimming });
+  if (plan.needsBackup) {
+    fs.writeFileSync(plan.backupPath, plan.clean, 'utf8');
+  }
+  fs.writeFileSync(plan.htmlPath, plan.updated, 'utf8');
+  return { htmlPath: plan.htmlPath, backupPath: plan.backupPath };
+}
+
+async function enableWorkbenchUiCssElevated(appRoot, { themeName, focusDimming = false } = {}, opts = {}) {
+  const plan = planWorkbenchEnable(appRoot, { themeName, focusDimming });
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kurostack-stage-'));
+  try {
+    const ops = [];
+    if (plan.needsBackup) {
+      const tmpBackup = path.join(stageDir, 'workbench.bak');
+      fs.writeFileSync(tmpBackup, plan.clean, 'utf8');
+      ops.push({ kind: 'copy', from: tmpBackup, to: plan.backupPath });
+    }
+    const tmpPatched = path.join(stageDir, 'workbench.patched.html');
+    fs.writeFileSync(tmpPatched, plan.updated, 'utf8');
+    ops.push({ kind: 'copy', from: tmpPatched, to: plan.htmlPath });
+
+    await runElevatedPowerShellOps(ops, opts);
+    return { htmlPath: plan.htmlPath, backupPath: plan.backupPath };
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Strips the KuroStack style block from workbench HTML without removing backup.
+ */
+function disableWorkbenchUiCss(appRoot) {
+  const plan = planWorkbenchDisable(appRoot);
+  if (plan.changed) {
+    fs.writeFileSync(plan.htmlPath, plan.cleaned, 'utf8');
+  }
+  return { htmlPath: plan.htmlPath, changed: plan.changed };
+}
+
+async function disableWorkbenchUiCssElevated(appRoot, opts = {}) {
+  const plan = planWorkbenchDisable(appRoot);
+  if (!plan.changed) {
+    return { htmlPath: plan.htmlPath, changed: false };
+  }
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kurostack-stage-'));
+  try {
+    const tmpCleaned = path.join(stageDir, 'workbench.clean.html');
+    fs.writeFileSync(tmpCleaned, plan.cleaned, 'utf8');
+    await runElevatedPowerShellOps([{ kind: 'copy', from: tmpCleaned, to: plan.htmlPath }], opts);
+    return { htmlPath: plan.htmlPath, changed: true };
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Restores the original workbench HTML from backup (or strips the block if absent).
+ */
+function restoreWorkbenchBackup(appRoot) {
+  const htmlPath = requireWorkbenchHtml(appRoot);
+  const backupPath = `${htmlPath}.kurostack.bak`;
+  if (fs.existsSync(backupPath)) {
+    fs.copyFileSync(backupPath, htmlPath);
+    fs.unlinkSync(backupPath);
+    return { htmlPath, restoredFromBackup: true };
+  }
+  disableWorkbenchUiCss(appRoot);
+  return { htmlPath, restoredFromBackup: false };
+}
+
+async function restoreWorkbenchBackupElevated(appRoot, opts = {}) {
+  const htmlPath = requireWorkbenchHtml(appRoot);
+  const backupPath = `${htmlPath}.kurostack.bak`;
+  if (fs.existsSync(backupPath)) {
+    await runElevatedPowerShellOps(
+      [
+        { kind: 'copy', from: backupPath, to: htmlPath },
+        { kind: 'remove', target: backupPath },
+      ],
+      opts
+    );
+    return { htmlPath, restoredFromBackup: true };
+  }
+  await disableWorkbenchUiCssElevated(appRoot, opts);
+  return { htmlPath, restoredFromBackup: false };
+}
+
 module.exports = {
-  toFileUri,
+  MARKER_START,
+  MARKER_END,
+  WORKBENCH_CANDIDATES,
   generateMangaUiCss,
-  writeMangaUiCss,
+  findWorkbenchHtml,
+  stripInjectedBlock,
+  isWorkbenchPatched,
+  isPermissionError,
+  buildElevatedOpsScript,
+  enableWorkbenchUiCss,
+  enableWorkbenchUiCssElevated,
+  disableWorkbenchUiCss,
+  disableWorkbenchUiCssElevated,
+  restoreWorkbenchBackup,
+  restoreWorkbenchBackupElevated,
 };

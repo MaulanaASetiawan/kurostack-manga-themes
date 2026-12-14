@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path d="M6.5 4H15.5L20 8.5V21.5H6.5V4Z" fill="#0B0B0E"/>
-  <path d="M4.5 2.5H14L18.5 7V20H4.5V2.5Z" fill="#EBC275" stroke="#0B0B0E" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M14 2.5V7H18.5Z" fill="#F2F2F7" stroke="#0B0B0E" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M6 4.2H12.8" stroke="#F2F2F7" stroke-opacity="0.5" stroke-width="1"/>
-  <text x="11.5" y="16.8" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="5.4" letter-spacing="-0.3" fill="#0B0B0E">SQL</text>
+<path d="M4.8 6.4V17.6C4.8 19.6 8.0 21.0 12.0 21.0C16.0 21.0 19.2 19.6 19.2 17.6V6.4" fill="#272116" stroke="#EBC275" stroke-width="1.8"/>
+      <ellipse cx="12.0" cy="6.4" rx="7.2" ry="2.7" fill="#EBC275" stroke="#08080C" stroke-width="1.1"/>
+      <path d="M4.8 11.8C4.8 13.5 8.0 14.8 12.0 14.8C16.0 14.8 19.2 13.5 19.2 11.8" stroke="#EBC275" stroke-width="1.6" fill="none"/>
 </svg>

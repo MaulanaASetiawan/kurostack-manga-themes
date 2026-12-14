@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path d="M6.5 4H15.5L20 8.5V21.5H6.5V4Z" fill="#0B0B0E"/>
-  <path d="M4.5 2.5H14L18.5 7V20H4.5V2.5Z" fill="#FF3B5C" stroke="#0B0B0E" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M14 2.5V7H18.5Z" fill="#F2F2F7" stroke="#0B0B0E" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M6 4.2H12.8" stroke="#F2F2F7" stroke-opacity="0.5" stroke-width="1"/>
-  <text x="11.5" y="16.8" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="5.4" letter-spacing="-0.3" fill="#FFFFFF">GIT</text>
+<path d="M7.2 4.8V19.2M7.2 9.4C7.2 9.4 16.6 9.2 16.6 13.8" stroke="#FF3B5C" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+      <circle cx="7.2" cy="5.0" r="2.6" fill="#FF3B5C" stroke="#08080C" stroke-width="1.0"/>
+      <circle cx="7.2" cy="19.0" r="2.6" fill="#FF3B5C" stroke="#08080C" stroke-width="1.0"/>
+      <circle cx="16.6" cy="14.2" r="2.6" fill="#FFD166" stroke="#08080C" stroke-width="1.0"/>
 </svg>

@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path d="M6.5 4H15.5L20 8.5V21.5H6.5V4Z" fill="#0B0B0E"/>
-  <path d="M4.5 2.5H14L18.5 7V20H4.5V2.5Z" fill="#9EB2D0" stroke="#0B0B0E" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M14 2.5V7H18.5Z" fill="#F2F2F7" stroke="#0B0B0E" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M6 4.2H12.8" stroke="#F2F2F7" stroke-opacity="0.5" stroke-width="1"/>
-  <text x="11.5" y="16.8" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="5.4" letter-spacing="-0.3" fill="#0B0B0E">C++</text>
+<polygon points="10.2,3.4 17.2,7.4 17.2,16.6 10.2,20.6 3.2,16.6 3.2,7.4" fill="#182238" stroke="#7FB3FF" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M13.0 9.6A3.6 3.6 0 1 0 13.0 14.4" stroke="#F2F2F7" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      <path d="M16.4 10.4V13.6M14.8 12.0H18.0M20.2 10.4V13.6M18.6 12.0H21.8" stroke="#5CE1E6" stroke-width="1.7" stroke-linecap="round"/>
 </svg>

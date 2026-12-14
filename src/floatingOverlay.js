@@ -12,7 +12,11 @@ const ALLOWED_POSITIONS = [
 ];
 
 function normalizePosition(pos) {
-  return ALLOWED_POSITIONS.includes(pos) ? pos : 'explorer-bottom';
+  return ALLOWED_POSITIONS.includes(pos) ? pos : 'top-bar';
+}
+
+function normalizeSidebarSide(side) {
+  return side === 'right' ? 'right' : 'left';
 }
 
 function serializeOverlayPayload(payload) {
@@ -21,7 +25,7 @@ function serializeOverlayPayload(payload) {
   });
 }
 
-function buildOverlayArgs({ scriptPath, spritesDir, position, palette }) {
+function buildOverlayArgs({ scriptPath, spritesDir, position, sidebarSide = 'left', palette }) {
   return [
     '-NoProfile',
     '-ExecutionPolicy',
@@ -33,6 +37,8 @@ function buildOverlayArgs({ scriptPath, spritesDir, position, palette }) {
     spritesDir,
     '-Position',
     normalizePosition(position),
+    '-SidebarSide',
+    normalizeSidebarSide(sidebarSide),
     '-Fill',
     palette.fill,
     '-Secondary',
@@ -48,7 +54,8 @@ class FloatingOverlayController {
   constructor({
     extensionPath,
     themeName,
-    position = 'explorer-bottom',
+    position = 'top-bar',
+    sidebarSide = 'left',
     enabled = true,
     platform = process.platform,
     spawnFn = spawn,
@@ -57,6 +64,7 @@ class FloatingOverlayController {
     this.extensionPath = extensionPath;
     this.palette = resolveThemePalette(themeName);
     this.position = normalizePosition(position);
+    this.sidebarSide = normalizeSidebarSide(sidebarSide);
     this.enabled = Boolean(enabled);
     this.platform = platform;
     this.spawnFn = spawnFn;
@@ -84,6 +92,7 @@ class FloatingOverlayController {
       scriptPath,
       spritesDir,
       position: this.position,
+      sidebarSide: this.sidebarSide,
       palette: this.palette,
     });
 
@@ -160,6 +169,17 @@ class FloatingOverlayController {
     });
   }
 
+  chargeCombo(amount = 1) {
+    if (!this.enabled || !this.isSupported) return false;
+    if (!this.isRunning) {
+      this.start();
+    }
+    return this.send({
+      type: 'charge',
+      amount: Math.max(1, Number(amount) || 1),
+    });
+  }
+
   updateTheme(themeName) {
     this.palette = resolveThemePalette(themeName);
     return this.send({
@@ -176,6 +196,14 @@ class FloatingOverlayController {
     return this.send({
       type: 'position',
       position: this.position,
+    });
+  }
+
+  updateSidebarSide(side) {
+    this.sidebarSide = normalizeSidebarSide(side);
+    return this.send({
+      type: 'sidebarSide',
+      side: this.sidebarSide,
     });
   }
 
@@ -235,6 +263,7 @@ class FloatingOverlayController {
 module.exports = {
   ALLOWED_POSITIONS,
   normalizePosition,
+  normalizeSidebarSide,
   serializeOverlayPayload,
   buildOverlayArgs,
   FloatingOverlayController,

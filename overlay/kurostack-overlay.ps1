@@ -1,6 +1,7 @@
 param(
   [string]$SpritesDir = "",
-  [string]$Position = "explorer-bottom",
+  [string]$Position = "top-bar",
+  [string]$SidebarSide = "left",
   [string]$Fill = "#FF3B5C",
   [string]$Secondary = "#FFD166",
   [string]$Ink = "#0B0B0E",
@@ -176,10 +177,19 @@ function Convert-Brush([string]$hex, [byte]$alpha = 255) {
 
 $kuroFrames = Load-SpriteFrames (Join-Path $SpritesDir "kuro-samurai.png") 48 48
 $kageFrames = Load-SpriteFrames (Join-Path $SpritesDir "kage-samurai.png") 48 48
+$kuroAwakenedFrames = Load-SpriteFrames (Join-Path $SpritesDir "kuro-awakened.png") 48 48
+$kageAwakenedFrames = Load-SpriteFrames (Join-Path $SpritesDir "kage-awakened.png") 48 48
+if ($kuroAwakenedFrames.Count -eq 0) { $kuroAwakenedFrames = $kuroFrames }
+if ($kageAwakenedFrames.Count -eq 0) { $kageAwakenedFrames = $kageFrames }
+$kuroStage3Frames = Load-SpriteFrames (Join-Path $SpritesDir "kuro-stage3.png") 48 48
+$kageStage3Frames = Load-SpriteFrames (Join-Path $SpritesDir "kage-stage3.png") 48 48
+if ($kuroStage3Frames.Count -eq 0) { $kuroStage3Frames = $kuroAwakenedFrames }
+if ($kageStage3Frames.Count -eq 0) { $kageStage3Frames = $kageAwakenedFrames }
 $vfxFrames  = Load-SpriteFrames (Join-Path $SpritesDir "manga-vfx.png") 48 48
 
 $state = [hashtable]::Synchronized(@{
   Position = $Position
+  SidebarSide = $SidebarSide
   Fill = $Fill
   Secondary = $Secondary
   Ink = $Ink
@@ -212,12 +222,21 @@ $state = [hashtable]::Synchronized(@{
   ArenaH = 104.0
   HostFocused = $true
   UiMotion = $true
+  Combo = 0
+  Stage = 1
+  StageTimer = 0.0
+  AuraTimer = 0.0
   AmbientTimer = 0.0
   AmbientInterval = 4.2
   Bursts = New-Object System.Collections.ArrayList
   Particles = New-Object System.Collections.ArrayList
   Afterimages = New-Object System.Collections.ArrayList
   SlashLines = New-Object System.Collections.ArrayList
+  EnergyWaves = New-Object System.Collections.ArrayList
+  Beams = New-Object System.Collections.ArrayList
+  Bolts = New-Object System.Collections.ArrayList
+  Pillars = New-Object System.Collections.ArrayList
+  Orbs = New-Object System.Collections.ArrayList
   TabSweeps = New-Object System.Collections.ArrayList
   CornerFlashes = New-Object System.Collections.ArrayList
   Shockwaves = New-Object System.Collections.ArrayList
@@ -293,8 +312,65 @@ $combatMoves = @{
     @{ dur=0.16; kx=0.27; ky=-14.0; kf=13; gx=0.73; gy=0.0; gf=9;  vf=-1; ghost="kuro" }
     @{ dur=0.10; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0; gf=9;  vf=-1; dust="both" }
   )
+  "crimson_getsuga_barrage" = @(
+    @{ dur=0.14; kx=0.20; ky=0.0; kf=4;  gx=0.78; gy=0.0; gf=4;  vf=-1; sparks="charge"; dust="kuro" }
+    @{ dur=0.18; kx=0.26; ky=0.0; kf=6;  gx=0.76; gy=0.0; gf=10; vf=6;  vx=0.34; vy=-6.0; wave="crimson"; dust="kuro"; shake=3.5 }
+    @{ dur=0.18; kx=0.26; ky=0.0; kf=7;  gx=0.72; gy=0.0; gf=6;  vf=7;  vx=0.66; vy=-6.0; wave="cyan"; sparks="cyan"; dust="kage"; shake=3.5 }
+    @{ dur=0.16; kx=0.34; ky=0.0; kf=6;  gx=0.66; gy=0.0; gf=6;  vf=0;  vx=0.50; vy=-8.0; wave="both"; ring="gold"; sparks="gold"; hitstop=0.07; shake=5.5 }
+    @{ dur=0.13; kx=0.27; ky=0.0; kf=9;  gx=0.73; gy=0.0; gf=9;  vf=-1; dust="both" }
+  )
+  "bankai_beam_clash" = @(
+    @{ dur=0.16; kx=0.18; ky=0.0; kf=4;  gx=0.82; gy=0.0; gf=4;  vf=-1; sparks="charge"; dust="both" }
+    @{ dur=0.36; kx=0.19; ky=0.0; kf=7;  gx=0.81; gy=0.0; gf=7;  vf=1;  vx=0.50; vy=-10.0; beam="clash"; sparks="gold"; hitstop=0.04; shake=4.8 }
+    @{ dur=0.36; kx=0.21; ky=0.0; kf=8;  gx=0.79; gy=0.0; gf=8;  vf=2;  vx=0.50; vy=-10.0; ring="crimson"; sparks="cyan"; shake=5.8 }
+    @{ dur=0.18; kx=0.16; ky=0.0; kf=11; gx=0.84; gy=0.0; gf=11; vf=3;  vx=0.50; vy=-10.0; ring="cyan"; slash="horiz"; sparks="gold"; hitstop=0.08; shake=6.5; dust="both" }
+    @{ dur=0.14; kx=0.27; ky=0.0; kf=9;  gx=0.73; gy=0.0; gf=9;  vf=-1; dust="both" }
+  )
+  "raijin_thunder_drop" = @(
+    @{ dur=0.14; kx=0.28; ky=0.0;   kf=4;  gx=0.72; gy=0.0;   gf=4;  vf=-1; dust="kage" }
+    @{ dur=0.18; kx=0.30; ky=0.0;   kf=10; gx=0.54; gy=-30.0; gf=13; vf=-1; ghost="kage" }
+    @{ dur=0.14; kx=0.32; ky=0.0;   kf=8;  gx=0.50; gy=-8.0;  gf=8;  vf=6;  vx=0.40; vy=-10.0; bolt="cyan"; ring="cyan"; sparks="cyan"; hitstop=0.07; shake=5.5 }
+    @{ dur=0.14; kx=0.35; ky=0.0;   kf=6;  gx=0.60; gy=0.0;   gf=11; vf=3;  vx=0.48; vy=-6.0;  ring="crimson"; sparks="gold"; dust="kuro" }
+    @{ dur=0.13; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0;   gf=9;  vf=-1; dust="both" }
+  )
+  "asura_raijin_judgement" = @(
+    @{ dur=0.14; kx=0.22; ky=0.0;   kf=4;  gx=0.78; gy=0.0;   gf=4;  vf=-1; sparks="charge"; dust="both" }
+    @{ dur=0.13; kx=0.68; ky=-10.0; kf=12; gx=0.32; gy=-10.0; gf=12; vf=9;  vx=0.50; vy=-10.0; kflip=-1.0; gflip=-1.0; ghost="both"; judgement=$true; shake=5.0 }
+    @{ dur=0.18; kx=0.76; ky=0.0;   kf=9;  gx=0.24; gy=0.0;   gf=9;  vf=10; vx=0.50; vy=-8.0;  kflip=-1.0; gflip=-1.0; bolt="both"; ring="gold"; sparks="gold"; hitstop=0.08; shake=6.5 }
+    @{ dur=0.16; kx=0.27; ky=-14.0; kf=13; gx=0.73; gy=-14.0; gf=13; vf=-1; ghost="both"; dust="both" }
+    @{ dur=0.12; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0;   gf=9;  vf=-1; dust="both" }
+  )
+  "susanoo_raijin_domain" = @(
+    @{ dur=0.15; kx=0.23; ky=-8.0;  kf=4;  gx=0.77; gy=-8.0;  gf=4;  vf=-1; sparks="charge" }
+    @{ dur=0.20; kx=0.24; ky=-12.0; kf=9;  gx=0.76; gy=-12.0; gf=9;  vf=0;  vx=0.50; vy=-14.0; pillar="both"; ring="gold"; judgement=$true; hitstop=0.06; shake=6.5 }
+    @{ dur=0.18; kx=0.42; ky=-10.0; kf=6;  gx=0.58; gy=-10.0; gf=6;  vf=3;  vx=0.50; vy=-12.0; slash="horiz"; sparks="crimson"; shake=6.0 }
+    @{ dur=0.14; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0;   gf=9;  vf=-1; dust="both" }
+  )
+  "oni_odachi_cataclysm" = @(
+    @{ dur=0.13; kx=0.22; ky=0.0;   kf=4;  gx=0.75; gy=-6.0;  gf=9;  vf=-1; dust="kuro" }
+    @{ dur=0.16; kx=0.38; ky=-30.0; kf=13; gx=0.74; gy=-10.0; gf=10; vf=-1; ghost="kuro" }
+    @{ dur=0.17; kx=0.40; ky=0.0;   kf=6;  gx=0.78; gy=-28.0; gf=13; vf=6;  vx=0.48; vy=-8.0; pillar="crimson"; wave="crimson"; ring="crimson"; sparks="gold"; hitstop=0.08; shake=7.0; dust="kuro" }
+    @{ dur=0.17; kx=0.36; ky=0.0;   kf=8;  gx=0.68; gy=-22.0; gf=8;  vf=7;  vx=0.40; vy=-12.0; bolt="both"; ring="cyan"; sparks="cyan"; shake=6.0 }
+    @{ dur=0.13; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0;   gf=9;  vf=-1; dust="both" }
+  )
+  "raijin_taiko_barrage" = @(
+    @{ dur=0.14; kx=0.22; ky=0.0;   kf=4;  gx=0.78; gy=-14.0; gf=9;  vf=-1; sparks="charge" }
+    @{ dur=0.22; kx=0.24; ky=0.0;   kf=8;  gx=0.76; gy=-16.0; gf=7;  vf=7;  vx=0.52; vy=-12.0; orb="cyan"; sparks="cyan"; shake=4.5 }
+    @{ dur=0.14; kx=0.62; ky=-6.0;  kf=12; gx=0.78; gy=-12.0; gf=10; vf=9;  vx=0.58; vy=-10.0; ghost="kuro"; judgement=$true; sparks="gold"; hitstop=0.07; shake=6.5 }
+    @{ dur=0.16; kx=0.66; ky=0.0;   kf=6;  gx=0.76; gy=0.0;   gf=11; vf=3;  vx=0.72; vy=-8.0;  pillar="crimson"; ring="crimson"; dust="both"; shake=6.0 }
+    @{ dur=0.13; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0;   gf=9;  vf=-1 }
+  )
+  "celestial_eclipse_finisher" = @(
+    @{ dur=0.15; kx=0.18; ky=-10.0; kf=4;  gx=0.82; gy=-10.0; gf=4;  vf=-1; sparks="charge"; dust="both" }
+    @{ dur=0.40; kx=0.18; ky=-14.0; kf=7;  gx=0.82; gy=-14.0; gf=7;  vf=1;  vx=0.50; vy=-14.0; beam="overdrive"; sparks="gold"; hitstop=0.05; shake=6.0 }
+    @{ dur=0.34; kx=0.20; ky=-14.0; kf=7;  gx=0.80; gy=-14.0; gf=7;  vf=2;  vx=0.50; vy=-14.0; pillar="both"; ring="gold"; sparks="cyan"; shake=7.0 }
+    @{ dur=0.18; kx=0.16; ky=0.0;   kf=11; gx=0.84; gy=0.0;   gf=11; vf=3;  vx=0.50; vy=-10.0; judgement=$true; ring="crimson"; sparks="gold"; hitstop=0.09; shake=7.5; dust="both" }
+    @{ dur=0.14; kx=0.27; ky=0.0;   kf=9;  gx=0.73; gy=0.0;   gf=9;  vf=-1; dust="both" }
+  )
 }
-$allMoveNames = @("kuro_rush_kage_parry", "kage_aerial_cleave", "iaijutsu_cross", "flurry_exchange", "kage_blitz_kuro_counter", "heavy_clash", "twin_blade_cyclone", "counter_parry_finisher")
+$allMoveNames = @("kuro_rush_kage_parry", "kage_aerial_cleave", "iaijutsu_cross", "flurry_exchange", "kage_blitz_kuro_counter", "heavy_clash", "twin_blade_cyclone", "counter_parry_finisher", "crimson_getsuga_barrage", "raijin_thunder_drop")
+$stage2MoveNames = @("bankai_beam_clash", "asura_raijin_judgement", "crimson_getsuga_barrage", "raijin_thunder_drop", "iaijutsu_cross", "twin_blade_cyclone")
+$stage3MoveNames = @("susanoo_raijin_domain", "oni_odachi_cataclysm", "raijin_taiko_barrage", "celestial_eclipse_finisher")
 $ideNames = @("antigravity", "agy", "code", "cursor", "vscodium", "windsurf")
 $ideTitleHints = @("*antigravity*", "*visual studio code*", "*cursor*", "*vscodium*", "*windsurf*")
 $script:hwnd = [IntPtr]::Zero
@@ -375,6 +451,40 @@ $fxLayer.IsHitTestVisible = $false
 [void]$rootCanvas.Children.Add($duelCanvas)
 
 function Update-FloorBrush {
+  if ($state.Stage -ge 3) {
+    $c1 = (Convert-Brush "#FF3B5C" 255).Color
+    $c2 = (Convert-Brush "#FFFFFF" 255).Color
+    $c3 = (Convert-Brush "#FFD166" 255).Color
+    $c4 = (Convert-Brush "#00E5FF" 255).Color
+    $grad = New-Object System.Windows.Media.LinearGradientBrush
+    $grad.StartPoint = New-Object System.Windows.Point(0, 0.5)
+    $grad.EndPoint = New-Object System.Windows.Point(1, 0.5)
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c1, 0.0)))
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c2, 0.35)))
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c3, 0.65)))
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c4, 1.0)))
+    $grad.Freeze()
+    $floorLine.Height = 2.4
+    $floorLine.Fill = $grad
+    $floorLine.Opacity = 0.95
+    return
+  }
+  $floorLine.Height = 1.5
+  if ($state.Stage -eq 2) {
+    $c1 = (Convert-Brush $state.Fill 235).Color
+    $c2 = (Convert-Brush $state.Secondary 245).Color
+    $c3 = (Convert-Brush "#00E5FF" 235).Color
+    $grad = New-Object System.Windows.Media.LinearGradientBrush
+    $grad.StartPoint = New-Object System.Windows.Point(0, 0.5)
+    $grad.EndPoint = New-Object System.Windows.Point(1, 0.5)
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c1, 0.0)))
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c2, 0.5)))
+    $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c3, 1.0)))
+    $grad.Freeze()
+    $floorLine.Fill = $grad
+    $floorLine.Opacity = 0.85
+    return
+  }
   $c1 = (Convert-Brush $state.Paper 0).Color
   $c2 = (Convert-Brush $state.Paper 180).Color
   $grad = New-Object System.Windows.Media.LinearGradientBrush
@@ -385,6 +495,7 @@ function Update-FloorBrush {
   $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop($c1, 1.0)))
   $grad.Freeze()
   $floorLine.Fill = $grad
+  $floorLine.Opacity = [Math]::Min(0.75, 0.42 + ($state.Combo * 0.04))
 }
 
 function Hide-Overlay {
@@ -435,7 +546,11 @@ function Update-ArenaLayout {
       $state.DuelY = 2.0
     }
     default {
-      $state.DuelX = 54.0
+      if ($state.SidebarSide -eq "right") {
+        $state.DuelX = [Math]::Max(12, $w - $aw - 54.0)
+      } else {
+        $state.DuelX = 54.0
+      }
       $state.DuelY = [Math]::Max(12, $h - $ah - 36)
     }
   }
@@ -527,7 +642,7 @@ function Add-KatakanaBurst([string]$sfx, [string]$tag, [double]$x, [double]$y, [
   }
 
   $clampedX = [Math]::Max(4.0, [Math]::Min($state.WinW - 136.0, $x - 66.0))
-  $clampedY = [Math]::Max(4.0, [Math]::Min($state.WinH - 68.0, $y - 32.0))
+  $clampedY = [Math]::Max(16.0, [Math]::Min($state.WinH - 68.0, $y - 32.0))
   [System.Windows.Controls.Canvas]::SetLeft($grid, $clampedX)
   [System.Windows.Controls.Canvas]::SetTop($grid, $clampedY)
   [void]$rootCanvas.Children.Add($grid)
@@ -618,7 +733,7 @@ function Spawn-Afterimage($frameSource, [double]$x, [double]$y, [double]$scaleX)
 }
 
 function Spawn-SlashLine([double]$x1, [double]$y1, [double]$x2, [double]$y2, [string]$accentHex) {
-  while ($state.SlashLines.Count -ge 4) {
+  while ($state.SlashLines.Count -ge 8) {
     $old = $state.SlashLines[0]
     [void]$fxLayer.Children.Remove($old.Glow)
     [void]$fxLayer.Children.Remove($old.Core)
@@ -716,6 +831,212 @@ function Spawn-AmbientEmber {
   [void]$state.Embers.Add(@{ Node=$dot; X=$x; Y=$y; VX=$vx; VY=$vy; Age=0.0; MaxAge=1.4 })
 }
 
+function Spawn-EnergyWave([double]$startX, [double]$endX, [double]$y, [int]$dir, [string]$colorHex) {
+  while ($state.EnergyWaves.Count -ge 4) {
+    $old = $state.EnergyWaves[0]
+    [void]$fxLayer.Children.Remove($old.Node)
+    $state.EnergyWaves.RemoveAt(0)
+  }
+  $grid = New-Object System.Windows.Controls.Grid
+  $grid.Width = 18.0; $grid.Height = 30.0
+  $grid.IsHitTestVisible = $false
+  $grid.RenderTransformOrigin = New-Object System.Windows.Point(0.5, 0.5)
+  $grid.RenderTransform = New-Object System.Windows.Media.ScaleTransform($dir, 1.0)
+
+  $outer = New-Object System.Windows.Shapes.Path
+  $outer.Data = [System.Windows.Media.Geometry]::Parse("M 3,2 Q 16,15 3,28")
+  $outer.Stroke = Convert-Brush $colorHex 245
+  $outer.StrokeThickness = 4.2
+  $outer.StrokeStartLineCap = [System.Windows.Media.PenLineCap]::Round
+  $outer.StrokeEndLineCap = [System.Windows.Media.PenLineCap]::Round
+
+  $inner = New-Object System.Windows.Shapes.Path
+  $inner.Data = [System.Windows.Media.Geometry]::Parse("M 4,4 Q 14,15 4,26")
+  $inner.Stroke = [System.Windows.Media.Brushes]::White
+  $inner.StrokeThickness = 1.6
+  $inner.StrokeStartLineCap = [System.Windows.Media.PenLineCap]::Round
+  $inner.StrokeEndLineCap = [System.Windows.Media.PenLineCap]::Round
+
+  [void]$grid.Children.Add($outer)
+  [void]$grid.Children.Add($inner)
+  [System.Windows.Controls.Canvas]::SetLeft($grid, $startX - 9.0)
+  [System.Windows.Controls.Canvas]::SetTop($grid, $y - 15.0)
+  [void]$fxLayer.Children.Add($grid)
+  [void]$state.EnergyWaves.Add(@{ Node=$grid; StartX=$startX; EndX=$endX; Y=$y; Age=0.0; MaxAge=0.28 })
+}
+
+function Spawn-BeamClash([double]$duration, [bool]$overdrive = $false) {
+  while ($state.Beams.Count -ge 1) {
+    $old = $state.Beams[0]
+    [void]$fxLayer.Children.Remove($old.Node)
+    $state.Beams.RemoveAt(0)
+  }
+  $aw = $state.ArenaW
+  $ah = $state.ArenaH
+  $midX = $aw * 0.5
+  $beamY = $ah - ($state.SpriteSize * 0.44)
+  $leftX = $aw * 0.22
+  $halfW = [Math]::Max(18.0, $midX - $leftX)
+  $glowH = if ($overdrive) { 14.0 } else { 9.0 }
+  $coreH = if ($overdrive) { 5.0 } else { 3.2 }
+  $orbBase = if ($overdrive) { 24.0 } else { 18.0 }
+
+  $box = New-Object System.Windows.Controls.Canvas
+  $box.Width = $aw; $box.Height = $ah
+  $box.IsHitTestVisible = $false
+
+  $lGlow = New-Object System.Windows.Shapes.Rectangle
+  $lGlow.Width = $halfW; $lGlow.Height = $glowH; $lGlow.RadiusX = 3.0; $lGlow.RadiusY = 3.0
+  $lGlow.Fill = Convert-Brush "#FF3B5C" 220
+  [System.Windows.Controls.Canvas]::SetLeft($lGlow, $leftX)
+  [System.Windows.Controls.Canvas]::SetTop($lGlow, $beamY - ($glowH * 0.5))
+
+  $lCore = New-Object System.Windows.Shapes.Rectangle
+  $lCore.Width = $halfW; $lCore.Height = $coreH; $lCore.RadiusX = 1.5; $lCore.RadiusY = 1.5
+  $lCore.Fill = Convert-Brush "#FFD166" 255
+  [System.Windows.Controls.Canvas]::SetLeft($lCore, $leftX)
+  [System.Windows.Controls.Canvas]::SetTop($lCore, $beamY - ($coreH * 0.5))
+
+  $rGlow = New-Object System.Windows.Shapes.Rectangle
+  $rGlow.Width = $halfW; $rGlow.Height = $glowH; $rGlow.RadiusX = 3.0; $rGlow.RadiusY = 3.0
+  $rGlow.Fill = Convert-Brush "#00E5FF" 220
+  [System.Windows.Controls.Canvas]::SetLeft($rGlow, $midX)
+  [System.Windows.Controls.Canvas]::SetTop($rGlow, $beamY - ($glowH * 0.5))
+
+  $rCore = New-Object System.Windows.Shapes.Rectangle
+  $rCore.Width = $halfW; $rCore.Height = $coreH; $rCore.RadiusX = 1.5; $rCore.RadiusY = 1.5
+  $rCore.Fill = [System.Windows.Media.Brushes]::White
+  [System.Windows.Controls.Canvas]::SetLeft($rCore, $midX)
+  [System.Windows.Controls.Canvas]::SetTop($rCore, $beamY - ($coreH * 0.5))
+
+  $orb = New-Object System.Windows.Shapes.Ellipse
+  $orb.Width = $orbBase; $orb.Height = $orbBase
+  $orb.Fill = [System.Windows.Media.Brushes]::White
+  $orb.Stroke = Convert-Brush $state.Secondary 245
+  $orb.StrokeThickness = if ($overdrive) { 3.2 } else { 2.6 }
+  [System.Windows.Controls.Canvas]::SetLeft($orb, $midX - ($orbBase * 0.5))
+  [System.Windows.Controls.Canvas]::SetTop($orb, $beamY - ($orbBase * 0.5))
+
+  [void]$box.Children.Add($lGlow); [void]$box.Children.Add($rGlow)
+  [void]$box.Children.Add($lCore); [void]$box.Children.Add($rCore)
+  [void]$box.Children.Add($orb)
+  [void]$fxLayer.Children.Add($box)
+  [void]$state.Beams.Add(@{ Node=$box; Orb=$orb; MidX=$midX; BeamY=$beamY; OrbBase=$orbBase; Age=0.0; MaxAge=$duration })
+}
+
+function Spawn-LightningBolt([double]$x, [double]$topY, [double]$botY, [string]$colorHex) {
+  while ($state.Bolts.Count -ge 4) {
+    $old = $state.Bolts[0]
+    [void]$fxLayer.Children.Remove($old.Glow)
+    [void]$fxLayer.Children.Remove($old.Core)
+    $state.Bolts.RemoveAt(0)
+  }
+  $pts = New-Object System.Windows.Media.PointCollection
+  $segs = 5
+  for ($i = 0; $i -le $segs; $i++) {
+    $py = $topY + (($botY - $topY) * ($i / [double]$segs))
+    $jit = if ($i -eq 0 -or $i -eq $segs) { 0.0 } else { (($state.Rng.NextDouble() - 0.5) * 14.0) }
+    $pts.Add((New-Object System.Windows.Point(($x + $jit), $py)))
+  }
+  $glow = New-Object System.Windows.Shapes.Polyline
+  $glow.Points = $pts
+  $glow.Stroke = Convert-Brush $colorHex 240
+  $glow.StrokeThickness = 4.2
+  $glow.StrokeLineJoin = [System.Windows.Media.PenLineJoin]::Round
+  $glow.IsHitTestVisible = $false
+
+  $core = New-Object System.Windows.Shapes.Polyline
+  $core.Points = $pts
+  $core.Stroke = [System.Windows.Media.Brushes]::White
+  $core.StrokeThickness = 1.6
+  $core.StrokeLineJoin = [System.Windows.Media.PenLineJoin]::Round
+  $core.IsHitTestVisible = $false
+
+  [void]$fxLayer.Children.Add($glow)
+  [void]$fxLayer.Children.Add($core)
+  [void]$state.Bolts.Add(@{ Glow=$glow; Core=$core; Age=0.0; MaxAge=0.24 })
+}
+
+function Spawn-EnergyPillar([double]$x, [double]$width, [string]$colorHex) {
+  while ($state.Pillars.Count -ge 4) {
+    $old = $state.Pillars[0]
+    [void]$fxLayer.Children.Remove($old.Node)
+    $state.Pillars.RemoveAt(0)
+  }
+  $ah = $state.ArenaH
+  $grid = New-Object System.Windows.Controls.Grid
+  $grid.Width = $width; $grid.Height = $ah
+  $grid.IsHitTestVisible = $false
+
+  $glow = New-Object System.Windows.Shapes.Rectangle
+  $glow.Width = $width; $glow.Height = $ah; $glow.RadiusX = 4.0; $glow.RadiusY = 4.0
+  $glow.Fill = Convert-Brush $colorHex 175
+
+  $core = New-Object System.Windows.Shapes.Rectangle
+  $core.Width = [Math]::Max(4.0, $width * 0.36); $core.Height = $ah
+  $core.Fill = [System.Windows.Media.Brushes]::White
+  $core.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+
+  [void]$grid.Children.Add($glow)
+  [void]$grid.Children.Add($core)
+  [System.Windows.Controls.Canvas]::SetLeft($grid, $x - ($width * 0.5))
+  [System.Windows.Controls.Canvas]::SetTop($grid, 0.0)
+  [void]$fxLayer.Children.Add($grid)
+  [void]$state.Pillars.Add(@{ Node=$grid; BaseW=$width; CenterX=$x; Age=0.0; MaxAge=0.36 })
+}
+
+function Spawn-OrbVolley([double]$startX, [double]$endX, [double]$baseY, [string]$colorHex) {
+  while ($state.Orbs.Count -ge 6) {
+    $old = $state.Orbs[0]
+    [void]$fxLayer.Children.Remove($old.Node)
+    $state.Orbs.RemoveAt(0)
+  }
+  $offsets = @(-12.0, 0.0, 10.0)
+  for ($k = 0; $k -lt 3; $k++) {
+    $el = New-Object System.Windows.Shapes.Ellipse
+    $el.Width = 10.0; $el.Height = 10.0
+    $el.Fill = [System.Windows.Media.Brushes]::White
+    $el.Stroke = Convert-Brush $colorHex 245
+    $el.StrokeThickness = 2.4
+    $el.IsHitTestVisible = $false
+    $sy = $baseY + $offsets[$k]
+    $ey = $baseY + ($offsets[$k] * 0.3)
+    [System.Windows.Controls.Canvas]::SetLeft($el, $startX - 5.0)
+    [System.Windows.Controls.Canvas]::SetTop($el, $sy - 5.0)
+    [void]$fxLayer.Children.Add($el)
+    [void]$state.Orbs.Add(@{ Node=$el; StartX=$startX; EndX=$endX; StartY=$sy; EndY=$ey; Age=(-0.05 * $k); MaxAge=0.34 })
+  }
+}
+
+function Spawn-JudgementSlashes {
+  $aw = $state.ArenaW; $ah = $state.ArenaH
+  Spawn-SlashLine ($aw * 0.08) ($ah * 0.20) ($aw * 0.92) ($ah * 0.72) "#FF3B5C"
+  Spawn-SlashLine ($aw * 0.12) ($ah * 0.82) ($aw * 0.88) ($ah * 0.18) "#00E5FF"
+  Spawn-SlashLine ($aw * 0.25) ($ah * 0.10) ($aw * 0.75) ($ah * 0.90) $state.Secondary
+  Spawn-SlashLine ($aw * 0.06) ($ah * 0.54) ($aw * 0.94) ($ah * 0.44) "#00E5FF"
+  Spawn-SlashLine ($aw * 0.22) ($ah * 0.88) ($aw * 0.80) ($ah * 0.26) "#FF3B5C"
+}
+
+function Spawn-AwakenedAura {
+  $aw = $state.ArenaW; $ah = $state.ArenaH; $sz = $state.SpriteSize
+  $footY = $ah - 8.0
+  $kx = ($aw * $state.KuroXNorm) + (($state.Rng.NextDouble() - 0.5) * ($sz * 0.42))
+  $gx = ($aw * $state.KageXNorm) + (($state.Rng.NextDouble() - 0.5) * ($sz * 0.42))
+  $ky = $footY - ($state.Rng.NextDouble() * $sz * 0.65)
+  $gy = $footY - ($state.Rng.NextDouble() * $sz * 0.65)
+  foreach ($pair in @(@($kx, $ky, "#FF3B5C"), @($gx, $gy, "#00E5FF"))) {
+    if ($state.Particles.Count -ge 34) { break }
+    $r = New-Object System.Windows.Shapes.Rectangle
+    $r.Width = 2.6; $r.Height = 3.2
+    $r.Fill = Convert-Brush $pair[2] 235
+    $r.IsHitTestVisible = $false
+    [System.Windows.Controls.Canvas]::SetLeft($r, $pair[0])
+    [System.Windows.Controls.Canvas]::SetTop($r, $pair[1])
+    [void]$fxLayer.Children.Add($r)
+    [void]$state.Particles.Add(@{ Node=$r; X=$pair[0]; Y=$pair[1]; VX=0.0; VY=-46.0; Gravity=-20.0; Age=0.0; MaxAge=0.28 })
+  }
+}
+
 function Apply-StepEffects($step) {
   $aw = $state.ArenaW
   $ah = $state.ArenaH
@@ -769,36 +1090,90 @@ function Apply-StepEffects($step) {
 
   $gh = [string](Get-StepVal $step "ghost" "")
   $baseY = $ah - $sz - 4.0
+  $curKuro = if ($state.Stage -ge 3) { $kuroStage3Frames } elseif ($state.Stage -eq 2) { $kuroAwakenedFrames } else { $kuroFrames }
+  $curKage = if ($state.Stage -ge 3) { $kageStage3Frames } elseif ($state.Stage -eq 2) { $kageAwakenedFrames } else { $kageFrames }
   if ($gh -eq "kuro" -or $gh -eq "both") {
     $kf = [int](Get-StepVal $step "kf" 0)
-    if ($kuroFrames.Count -gt $kf) {
-      Spawn-Afterimage $kuroFrames[$kf] (($aw * $state.KuroXNorm) - ($sz * 0.5)) ($baseY + $state.KuroYOff) $state.KuroFlip
+    if ($curKuro.Count -gt $kf) {
+      Spawn-Afterimage $curKuro[$kf] (($aw * $state.KuroXNorm) - ($sz * 0.5)) ($baseY + $state.KuroYOff) $state.KuroFlip
     }
   }
   if ($gh -eq "kage" -or $gh -eq "both") {
     $gf = [int](Get-StepVal $step "gf" 0)
-    if ($kageFrames.Count -gt $gf) {
-      Spawn-Afterimage $kageFrames[$gf] (($aw * $state.KageXNorm) - ($sz * 0.5)) ($baseY + $state.KageYOff) $state.KageFlip
+    if ($curKage.Count -gt $gf) {
+      Spawn-Afterimage $curKage[$gf] (($aw * $state.KageXNorm) - ($sz * 0.5)) ($baseY + $state.KageYOff) $state.KageFlip
     }
+  }
+
+  $wv = [string](Get-StepVal $step "wave" "")
+  $waveY = $ah - ($sz * 0.44)
+  if ($wv -eq "crimson" -or $wv -eq "both") {
+    Spawn-EnergyWave ($aw * ($state.KuroXNorm + 0.08)) ($aw * 0.72) $waveY 1 "#FF3B5C"
+  }
+  if ($wv -eq "cyan" -or $wv -eq "both") {
+    Spawn-EnergyWave ($aw * ($state.KageXNorm - 0.08)) ($aw * 0.28) $waveY -1 "#00E5FF"
+  }
+
+  $bm = [string](Get-StepVal $step "beam" "")
+  if ($bm -eq "clash") {
+    Spawn-BeamClash 0.72 $false
+  } elseif ($bm -eq "overdrive") {
+    Spawn-BeamClash 0.74 $true
+  }
+
+  $pl = [string](Get-StepVal $step "pillar" "")
+  $pw = $sz * 0.28
+  if ($pl -eq "crimson" -or $pl -eq "both") {
+    Spawn-EnergyPillar ($aw * $state.KuroXNorm) $pw "#FF3B5C"
+  }
+  if ($pl -eq "cyan" -or $pl -eq "both") {
+    Spawn-EnergyPillar ($aw * $state.KageXNorm) $pw "#00E5FF"
+  }
+
+  $ob = [string](Get-StepVal $step "orb" "")
+  if ($ob -eq "cyan") {
+    Spawn-OrbVolley ($aw * $state.KageXNorm) ($aw * 0.24) ($ah - ($sz * 0.48)) "#00E5FF"
+  } elseif ($ob -eq "crimson") {
+    Spawn-OrbVolley ($aw * $state.KuroXNorm) ($aw * 0.76) ($ah - ($sz * 0.48)) "#FF3B5C"
+  }
+
+  $blt = [string](Get-StepVal $step "bolt" "")
+  if ($blt -eq "cyan" -or $blt -eq "both") {
+    Spawn-LightningBolt ($aw * 0.36) 2.0 ($ah - 6.0) "#00E5FF"
+  }
+  if ($blt -eq "crimson" -or $blt -eq "both") {
+    Spawn-LightningBolt ($aw * 0.66) 2.0 ($ah - 6.0) "#FF3B5C"
+  }
+
+  if ([bool](Get-StepVal $step "judgement" $false)) {
+    Spawn-JudgementSlashes
   }
 }
 
 function Start-CombatMove([string]$kind, [bool]$isAmbient) {
-  $pool = switch ($kind) {
-    "save"     { @("heavy_clash", "twin_blade_cyclone", "counter_parry_finisher") }
-    "clash"    { @("iaijutsu_cross", "twin_blade_cyclone", "counter_parry_finisher", "heavy_clash") }
-    "delete"   { @("counter_parry_finisher", "iaijutsu_cross", "kage_blitz_kuro_counter") }
-    "terminal" { @("kage_blitz_kuro_counter", "flurry_exchange", "kuro_rush_kage_parry") }
-    default    { @("kuro_rush_kage_parry", "kage_aerial_cleave", "flurry_exchange", "twin_blade_cyclone") }
-  }
-  if ($isAmbient) { $pool = $allMoveNames }
+  if ($kind -eq "awaken") {
+    $picked = "bankai_beam_clash"
+  } elseif ($kind -eq "finalForm") {
+    $picked = "celestial_eclipse_finisher"
+  } else {
+    $pool = switch ($kind) {
+      "save"     { @("heavy_clash", "twin_blade_cyclone", "counter_parry_finisher", "crimson_getsuga_barrage") }
+      "clash"    { @("iaijutsu_cross", "twin_blade_cyclone", "counter_parry_finisher", "heavy_clash", "crimson_getsuga_barrage") }
+      "delete"   { @("counter_parry_finisher", "iaijutsu_cross", "kage_blitz_kuro_counter", "raijin_thunder_drop") }
+      "terminal" { @("kage_blitz_kuro_counter", "flurry_exchange", "kuro_rush_kage_parry", "raijin_thunder_drop") }
+      default    { @("kuro_rush_kage_parry", "kage_aerial_cleave", "flurry_exchange", "twin_blade_cyclone", "crimson_getsuga_barrage") }
+    }
+    if ($state.Stage -ge 3) { $pool = $stage3MoveNames }
+    elseif ($state.Stage -eq 2) { $pool = $stage2MoveNames }
+    elseif ($isAmbient) { $pool = $allMoveNames }
 
-  $filtered = @()
-  foreach ($m in $pool) {
-    if ($m -ne $state.LastMove) { $filtered += $m }
+    $filtered = @()
+    foreach ($m in $pool) {
+      if ($m -ne $state.LastMove) { $filtered += $m }
+    }
+    if ($filtered.Count -eq 0) { $filtered = $pool }
+    $picked = $filtered[$state.Rng.Next(0, $filtered.Count)]
   }
-  if ($filtered.Count -eq 0) { $filtered = $allMoveNames }
-  $picked = $filtered[$state.Rng.Next(0, $filtered.Count)]
 
   $state.LastMove = $picked
   $state.CurrentMove = $picked
@@ -806,12 +1181,51 @@ function Start-CombatMove([string]$kind, [bool]$isAmbient) {
   $state.MoveStepIdx = 0
   $state.StepTimer = 0.0
   $state.AmbientTimer = 0.0
-  $state.AmbientInterval = 3.4 + ($state.Rng.NextDouble() * 2.0)
+  $state.AmbientInterval = if ($state.Stage -ge 3) { 2.0 + ($state.Rng.NextDouble() * 1.1) } elseif ($state.Stage -eq 2) { 2.5 + ($state.Rng.NextDouble() * 1.3) } else { 3.4 + ($state.Rng.NextDouble() * 2.0) }
   $script:stepStart = @{ kx = $state.KuroXNorm; ky = $state.KuroYOff; gx = $state.KageXNorm; gy = $state.KageYOff }
   $steps = $combatMoves[$picked]
   if ($steps.Count -gt 0) {
     Apply-StepEffects $steps[0]
   }
+}
+
+function Start-Awakening {
+  $state.Stage = 2
+  $state.StageTimer = 10.0
+  $state.Combo = 0
+  Update-FloorBrush
+  $aw = $state.ArenaW; $ah = $state.ArenaH; $cy = $ah - ($state.SpriteSize * 0.45)
+  Spawn-ShockwaveRing ($aw * 0.27) $cy "#FF3B5C"
+  Spawn-ShockwaveRing ($aw * 0.73) $cy "#00E5FF"
+  Spawn-LightningBolt ($aw * 0.27) 2.0 ($ah - 6.0) "#FF3B5C"
+  Spawn-LightningBolt ($aw * 0.73) 2.0 ($ah - 6.0) "#00E5FF"
+  if ($state.UiMotion) {
+    Spawn-CornerSpeedlines $state.Secondary
+    Spawn-BorderPulse $state.Fill
+  }
+  Trigger-Impact 0.08 6.5
+  Start-CombatMove "awaken" $false
+}
+
+function Start-Stage3 {
+  $state.Stage = 3
+  $state.StageTimer = 12.0
+  $state.Combo = 0
+  Update-FloorBrush
+  $aw = $state.ArenaW; $ah = $state.ArenaH; $cy = $ah - ($state.SpriteSize * 0.48)
+  $pw = $state.SpriteSize * 0.34
+  Spawn-EnergyPillar ($aw * 0.24) $pw "#FF3B5C"
+  Spawn-EnergyPillar ($aw * 0.76) $pw "#00E5FF"
+  Spawn-ShockwaveRing ($aw * 0.24) $cy "#FFD166"
+  Spawn-ShockwaveRing ($aw * 0.76) $cy "#00E5FF"
+  Spawn-JudgementSlashes
+  if ($state.UiMotion) {
+    Spawn-CornerSpeedlines $state.Fill
+    Spawn-TabSweep $state.Secondary
+    Spawn-BorderPulse $state.Secondary
+  }
+  Trigger-Impact 0.09 7.5
+  Start-CombatMove "finalForm" $false
 }
 
 function Spawn-TabSweep([string]$accentHex) {
@@ -820,8 +1234,13 @@ function Spawn-TabSweep([string]$accentHex) {
     [void]$uiFxCanvas.Children.Remove($old.Node)
     $state.TabSweeps.RemoveAt(0)
   }
-  $startX = if ($state.WinW -gt 480.0) { 240.0 } else { 12.0 }
-  $endX = [Math]::Max($startX + 40.0, $state.WinW - 140.0)
+  if ($state.SidebarSide -eq "right") {
+    $startX = 12.0
+    $endX = [Math]::Max($startX + 40.0, $state.WinW - 360.0)
+  } else {
+    $startX = if ($state.WinW -gt 480.0) { 240.0 } else { 12.0 }
+    $endX = [Math]::Max($startX + 40.0, $state.WinW - 140.0)
+  }
   $grid = New-Object System.Windows.Controls.Grid
   $grid.Width = 120.0
   $grid.Height = 4.0
@@ -889,13 +1308,79 @@ function Spawn-CornerSpeedlines([string]$accentHex) {
   [void]$state.CornerFlashes.Add(@{ Node=$box; Age=0.0; MaxAge=0.34 })
 }
 
+function Get-ArenaBurstAnchor {
+  $bx = $state.DuelX + $state.ArenaW * 0.5
+  $by = if ($state.Position -eq "top-bar") {
+    $state.DuelY + $state.ArenaH + 22.0
+  } else {
+    [Math]::Max(34.0, $state.DuelY - 12.0)
+  }
+  return @($bx, $by)
+}
+
+function Add-CombatCharge([int]$gain, [bool]$fromSilentTyping = $false) {
+  $autoStage = 0
+  $state.Combo = $state.Combo + $gain
+  if ($state.Stage -ge 3) {
+    $state.StageTimer = [Math]::Min(15.0, $state.StageTimer + 1.5)
+    if ($fromSilentTyping -and -not $state.MoveActive) {
+      Start-CombatMove "ambient" $false
+    }
+  } elseif ($state.Stage -eq 2) {
+    if ($state.Combo -ge 8) {
+      $autoStage = 3
+      Start-Stage3
+    } else {
+      $state.StageTimer = [Math]::Min(15.0, $state.StageTimer + 1.2)
+      Update-FloorBrush
+    }
+  } else {
+    if ($state.Combo -ge 8) {
+      $autoStage = 2
+      Start-Awakening
+    } else {
+      Update-FloorBrush
+      if ($fromSilentTyping -and -not $state.MoveActive -and ($state.Combo % 2 -eq 0)) {
+        Start-CombatMove "ambient" $false
+      }
+    }
+  }
+
+  if ($fromSilentTyping -and $autoStage -gt 0) {
+    $pos = Get-ArenaBurstAnchor
+    if ($autoStage -eq 3) {
+      Add-KatakanaBurst "$([char]0x6975)$([char]0x9650)!!" "STAGE 3" $pos[0] $pos[1] "finalForm"
+    } else {
+      Add-KatakanaBurst "$([char]0x899A)$([char]0x9192)!!" "STAGE 2" $pos[0] $pos[1] "awaken"
+    }
+  }
+  return $autoStage
+}
+
 function Invoke-MangaAction([string]$kind, [string]$sfx, [string]$tag) {
-  Start-CombatMove $kind $false
+  $autoStage = 0
+  if ($kind -eq "finalForm") {
+    Start-Stage3
+  } elseif ($kind -eq "awaken") {
+    Start-Awakening
+  } else {
+    $gain = switch ($kind) {
+      "clash"  { 4 }
+      "save"   { 3 }
+      "paste"  { 2 }
+      "delete" { 2 }
+      default  { 1 }
+    }
+    $autoStage = Add-CombatCharge $gain $false
+    if ($autoStage -eq 0) {
+      Start-CombatMove $kind $false
+    }
+  }
 
   if ($state.UiMotion) {
     if ($kind -eq "file") {
       Spawn-TabSweep $state.Fill
-    } elseif ($kind -eq "save" -or $kind -eq "clash") {
+    } elseif ($kind -eq "save" -or $kind -eq "clash" -or $kind -eq "awaken" -or $kind -eq "finalForm") {
       Spawn-CornerSpeedlines $state.Secondary
       Spawn-TabSweep $state.Secondary
       $pulseColor = if ($kind -eq "save") { $state.Secondary } else { $state.Fill }
@@ -905,21 +1390,45 @@ function Invoke-MangaAction([string]$kind, [string]$sfx, [string]$tag) {
     }
   }
 
-  # Place Katakana burst near real cursor ONLY when clicking outer IDE chrome (never mid-code)
-  $bx = $state.DuelX + $state.ArenaW * 0.5
-  $by = [Math]::Max(34.0, $state.DuelY - 12.0)
+  if ($autoStage -eq 3) {
+    $sfx = "$([char]0x6975)$([char]0x9650)!!"
+    $tag = "STAGE 3"
+  } elseif ($autoStage -eq 2) {
+    $sfx = "$([char]0x899A)$([char]0x9192)!!"
+    $tag = "STAGE 2"
+  }
 
+  # Default fallback anchor near the combat arena (below arena when at top-bar, above otherwise)
+  $arenaPos = Get-ArenaBurstAnchor
+  $bx = $arenaPos[0]
+  $by = $arenaPos[1]
+
+  # Place Katakana burst near real cursor when clicking outer IDE chrome (left/right sidebar, tabs, bottom panel; never mid-code)
   if ($kind -eq "file" -or $kind -eq "terminal") {
     $pt = New-Object KuroStackWin32+POINT
     if ([KuroStackWin32]::GetCursorPos([ref]$pt)) {
       $cx = ($pt.X / $state.DpiX) - $window.Left
       $cy = ($pt.Y / $state.DpiY) - $window.Top
-      $inSidebar = ($cx -ge 0 -and $cx -lt 340)
-      $inTopChrome = ($cy -ge 0 -and $cy -lt 85)
-      $inBottomChrome = ($cy -gt ($state.WinH - 260) -and $cy -le $state.WinH)
-      if ($cx -ge 0 -and $cx -le $state.WinW -and ($inSidebar -or $inTopChrome -or $inBottomChrome)) {
-        $bx = $cx + 28.0
-        $by = $cy - 10.0
+      $inWindow = ($cx -ge 0 -and $cx -le $state.WinW -and $cy -ge 0 -and $cy -le $state.WinH)
+      if ($inWindow) {
+        $leftZone = if ($state.SidebarSide -eq "left") { [Math]::Min(440.0, $state.WinW * 0.36) } else { [Math]::Min(360.0, $state.WinW * 0.30) }
+        $rightZone = if ($state.SidebarSide -eq "right") { [Math]::Min(440.0, $state.WinW * 0.36) } else { [Math]::Min(360.0, $state.WinW * 0.30) }
+        $inLeftSidebar = ($cx -lt $leftZone)
+        $inRightSidebar = ($cx -gt ($state.WinW - $rightZone))
+        $inTopChrome = ($cy -lt 115.0)
+        $inBottomChrome = ($cy -gt ($state.WinH - 280.0))
+        if ($inLeftSidebar -or $inRightSidebar -or $inTopChrome -or $inBottomChrome) {
+          if ($inRightSidebar -and -not $inLeftSidebar) {
+            $bx = $cx - 48.0
+            $by = $cy - 10.0
+          } elseif ($inTopChrome -and -not $inLeftSidebar -and -not $inRightSidebar) {
+            $bx = $cx + 24.0
+            $by = [Math]::Max(48.0, $cy + 24.0)
+          } else {
+            $bx = $cx + 28.0
+            $by = $cy - 10.0
+          }
+        }
       }
     }
   }
@@ -972,6 +1481,9 @@ $timer.Add_Tick({
               $sfx  = if ($msg.ContainsKey("sfx"))  { [string]$msg["sfx"] }  else { "$([char]0x30C9)$([char]0x30F3)!!" }
               $tag  = if ($msg.ContainsKey("tag"))  { [string]$msg["tag"] }  else { "" }
               Invoke-MangaAction $kind $sfx $tag
+            } elseif ($type -eq "charge") {
+              $amt = if ($msg.ContainsKey("amount")) { [int]$msg["amount"] } else { 1 }
+              [void](Add-CombatCharge ([Math]::Max(1, $amt)) $true)
             } elseif ($type -eq "theme") {
               if ($msg.ContainsKey("fill")) { $state.Fill = [string]$msg["fill"] }
               if ($msg.ContainsKey("secondary")) { $state.Secondary = [string]$msg["secondary"] }
@@ -981,6 +1493,12 @@ $timer.Add_Tick({
             } elseif ($type -eq "position") {
               if ($msg.ContainsKey("position")) {
                 $state.Position = [string]$msg["position"]
+                Update-ArenaLayout
+              }
+            } elseif ($type -eq "sidebarSide") {
+              if ($msg.ContainsKey("side")) {
+                $side = [string]$msg["side"]
+                $state.SidebarSide = if ($side -eq "right") { "right" } else { "left" }
                 Update-ArenaLayout
               }
             } elseif ($type -eq "focus") {
@@ -1153,6 +1671,27 @@ $timer.Add_Tick({
     $scale = $sz / 96.0
     $baseY = $ah - $sz - 4.0
 
+    $curKuroFrames = if ($state.Stage -ge 3) { $kuroStage3Frames } elseif ($state.Stage -eq 2) { $kuroAwakenedFrames } else { $kuroFrames }
+    $curKageFrames = if ($state.Stage -ge 3) { $kageStage3Frames } elseif ($state.Stage -eq 2) { $kageAwakenedFrames } else { $kageFrames }
+
+    if ($state.Stage -ge 2) {
+      $state.StageTimer -= $dt
+      $state.AuraTimer += $dt
+      $auraStep = if ($state.Stage -ge 3) { 0.12 } else { 0.18 }
+      if ($state.AuraTimer -ge $auraStep) {
+        $state.AuraTimer = 0.0
+        Spawn-AwakenedAura
+      }
+      if ($state.StageTimer -le 0.0) {
+        $state.Stage = 1
+        $state.StageTimer = 0.0
+        $state.Combo = 0
+        Update-FloorBrush
+        Spawn-Dust ($aw * $state.KuroXNorm) ($ah - 7.0) -1 4
+        Spawn-Dust ($aw * $state.KageXNorm) ($ah - 7.0) 1 4
+      }
+    }
+
     if ($state.Hitstop -gt 0.0) {
       $state.Hitstop = [Math]::Max(0.0, $state.Hitstop - $dt)
     } else {
@@ -1209,11 +1748,11 @@ $timer.Add_Tick({
             $state.AfterimageCooldown -= $dt
             if ($state.AfterimageCooldown -le 0.0 -and ($kf -eq 12 -or $kf -eq 13 -or $gf -eq 12 -or $gf -eq 13)) {
               $state.AfterimageCooldown = 0.045
-              if (($kf -eq 12 -or $kf -eq 13) -and $kuroFrames.Count -gt $kf) {
-                Spawn-Afterimage $kuroFrames[$kf] (($aw * $state.KuroXNorm) - ($sz * 0.5)) ($baseY + ($state.KuroYOff * $scale)) $state.KuroFlip
+              if (($kf -eq 12 -or $kf -eq 13) -and $curKuroFrames.Count -gt $kf) {
+                Spawn-Afterimage $curKuroFrames[$kf] (($aw * $state.KuroXNorm) - ($sz * 0.5)) ($baseY + ($state.KuroYOff * $scale)) $state.KuroFlip
               }
-              if (($gf -eq 12 -or $gf -eq 13) -and $kageFrames.Count -gt $gf) {
-                Spawn-Afterimage $kageFrames[$gf] (($aw * $state.KageXNorm) - ($sz * 0.5)) ($baseY + ($state.KageYOff * $scale)) $state.KageFlip
+              if (($gf -eq 12 -or $gf -eq 13) -and $curKageFrames.Count -gt $gf) {
+                Spawn-Afterimage $curKageFrames[$gf] (($aw * $state.KageXNorm) - ($sz * 0.5)) ($baseY + ($state.KageYOff * $scale)) $state.KageFlip
               }
             }
           }
@@ -1244,8 +1783,8 @@ $timer.Add_Tick({
         }
       }
 
-      if ($kuroFrames.Count -gt $kf) { $kuroImg.Source = $kuroFrames[$kf] }
-      if ($kageFrames.Count -gt $gf) { $kageImg.Source = $kageFrames[$gf] }
+      if ($curKuroFrames.Count -gt $kf) { $kuroImg.Source = $curKuroFrames[$kf] }
+      if ($curKageFrames.Count -gt $gf) { $kageImg.Source = $curKageFrames[$gf] }
 
       $kuroFlipTf.ScaleX = $state.KuroFlip
       $kageFlipTf.ScaleX = $state.KageFlip
@@ -1333,6 +1872,94 @@ $timer.Add_Tick({
       $sw.Node.Opacity = [Math]::Max(0.0, 0.95 * (1.0 - $p))
       [System.Windows.Controls.Canvas]::SetLeft($sw.Node, $sw.CX - ($d * 0.5))
       [System.Windows.Controls.Canvas]::SetTop($sw.Node, $sw.CY - ($d * 0.5))
+    }
+
+    # Animate Energy Waves
+    for ($i = $state.EnergyWaves.Count - 1; $i -ge 0; $i--) {
+      $wv = $state.EnergyWaves[$i]
+      $wv.Age += $dt
+      if ($wv.Age -ge $wv.MaxAge) {
+        [void]$fxLayer.Children.Remove($wv.Node)
+        $state.EnergyWaves.RemoveAt($i)
+        continue
+      }
+      $p = $wv.Age / $wv.MaxAge
+      $ease = 1.0 - [Math]::Pow(1.0 - $p, 2.0)
+      $curX = $wv.StartX + (($wv.EndX - $wv.StartX) * $ease)
+      $wv.Node.Opacity = [Math]::Max(0.0, [Math]::Min(1.0, (1.0 - $p) * 1.25))
+      [System.Windows.Controls.Canvas]::SetLeft($wv.Node, $curX - 9.0)
+    }
+
+    # Animate Beam Clash
+    for ($i = $state.Beams.Count - 1; $i -ge 0; $i--) {
+      $bm = $state.Beams[$i]
+      $bm.Age += $dt
+      if ($bm.Age -ge $bm.MaxAge) {
+        [void]$fxLayer.Children.Remove($bm.Node)
+        $state.Beams.RemoveAt($i)
+        continue
+      }
+      $p = $bm.Age / $bm.MaxAge
+      $wobble = [Math]::Sin($bm.Age * 45.0) * 3.0
+      $baseOrb = if ($bm.ContainsKey("OrbBase")) { $bm.OrbBase } else { 16.0 }
+      $orbSz = $baseOrb + ([Math]::Sin($bm.Age * 36.0) * 3.5)
+      $bm.Orb.Width = $orbSz; $bm.Orb.Height = $orbSz
+      [System.Windows.Controls.Canvas]::SetLeft($bm.Orb, $bm.MidX + $wobble - ($orbSz * 0.5))
+      [System.Windows.Controls.Canvas]::SetTop($bm.Orb, $bm.BeamY - ($orbSz * 0.5))
+      $bm.Node.Opacity = if ($p -lt 0.12) { $p / 0.12 } elseif ($p -gt 0.8) { (1.0 - $p) / 0.2 } else { 1.0 }
+    }
+
+    # Animate Stage 3 Vertical Energy Pillars
+    for ($i = $state.Pillars.Count - 1; $i -ge 0; $i--) {
+      $pl = $state.Pillars[$i]
+      $pl.Age += $dt
+      if ($pl.Age -ge $pl.MaxAge) {
+        [void]$fxLayer.Children.Remove($pl.Node)
+        $state.Pillars.RemoveAt($i)
+        continue
+      }
+      $p = $pl.Age / $pl.MaxAge
+      $curW = [Math]::Max(4.0, $pl.BaseW * (1.15 - $p * 0.65))
+      $pl.Node.Width = $curW
+      $pl.Node.Opacity = if ($p -lt 0.15) { $p / 0.15 } else { [Math]::Max(0.0, 1.0 - (($p - 0.15) / 0.85)) }
+      [System.Windows.Controls.Canvas]::SetLeft($pl.Node, $pl.CenterX - ($curW * 0.5))
+    }
+
+    # Animate Stage 3 Thunder/Flame Orb Volley
+    for ($i = $state.Orbs.Count - 1; $i -ge 0; $i--) {
+      $ob = $state.Orbs[$i]
+      $ob.Age += $dt
+      if ($ob.Age -lt 0.0) {
+        $ob.Node.Opacity = 0.0
+        continue
+      }
+      if ($ob.Age -ge $ob.MaxAge) {
+        [void]$fxLayer.Children.Remove($ob.Node)
+        $state.Orbs.RemoveAt($i)
+        continue
+      }
+      $p = $ob.Age / $ob.MaxAge
+      $ease = 1.0 - [Math]::Pow(1.0 - $p, 2.0)
+      $ox = $ob.StartX + (($ob.EndX - $ob.StartX) * $ease)
+      $oy = $ob.StartY + (($ob.EndY - $ob.StartY) * $ease)
+      $ob.Node.Opacity = if ($p -gt 0.78) { [Math]::Max(0.0, (1.0 - $p) / 0.22) } else { 1.0 }
+      [System.Windows.Controls.Canvas]::SetLeft($ob.Node, $ox - 5.0)
+      [System.Windows.Controls.Canvas]::SetTop($ob.Node, $oy - 5.0)
+    }
+
+    # Animate Sky Lightning Bolts
+    for ($i = $state.Bolts.Count - 1; $i -ge 0; $i--) {
+      $bl = $state.Bolts[$i]
+      $bl.Age += $dt
+      if ($bl.Age -ge $bl.MaxAge) {
+        [void]$fxLayer.Children.Remove($bl.Glow)
+        [void]$fxLayer.Children.Remove($bl.Core)
+        $state.Bolts.RemoveAt($i)
+        continue
+      }
+      $op = [Math]::Max(0.0, 1.0 - ($bl.Age / $bl.MaxAge))
+      $bl.Glow.Opacity = $op
+      $bl.Core.Opacity = $op
     }
 
     # Animate Outer IDE Border Pulse

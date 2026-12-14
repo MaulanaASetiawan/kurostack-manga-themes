@@ -44,6 +44,8 @@ const SFX_POOLS = {
   paste: ['ドドド!', 'バーン!'],
   delete: ['ズバッ!', 'ザクッ!'],
   clash: ['ガキン!', 'キィン!', 'シュッ!'],
+  awaken: ['覚醒!!', '卍解!!', 'ゴゴゴ!!'],
+  finalForm: ['極限!!', '神域!!', '天翔!!'],
 };
 
 function resolveThemePalette(themeName) {

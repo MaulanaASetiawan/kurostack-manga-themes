@@ -4,7 +4,16 @@ const vscode = require('vscode');
 const { pickSfx, extractFileTag, classifyDocumentChange } = require('./themePalettes');
 const { ExplorerBadgeProvider } = require('./explorerBadgeProvider');
 const { FloatingOverlayController } = require('./floatingOverlay');
-const { writeMangaUiCss } = require('./mangaCssGenerator');
+const {
+  isWorkbenchPatched,
+  isPermissionError,
+  enableWorkbenchUiCss,
+  enableWorkbenchUiCssElevated,
+  disableWorkbenchUiCss,
+  disableWorkbenchUiCssElevated,
+  restoreWorkbenchBackup,
+  restoreWorkbenchBackupElevated,
+} = require('./mangaCssGenerator');
 
 const THEME_CHOICES = [
   {
@@ -22,10 +31,10 @@ const THEME_CHOICES = [
 ];
 
 const POSITION_CHOICES = [
-  { label: 'Explorer Bottom (Left)', value: 'explorer-bottom', description: 'Ruang kosong bawah Explorer' },
+  { label: 'Top Toolbar (Default)', value: 'top-bar', description: 'Ruang kosong atas dekat Title Bar' },
+  { label: 'Explorer Bottom (Auto Side)', value: 'explorer-bottom', description: 'Ruang kosong bawah Explorer (otomatis ikut kiri/kanan)' },
   { label: 'Bottom Right', value: 'bottom-right', description: 'Pojok kanan bawah di atas Status Bar' },
   { label: 'Bottom Center', value: 'bottom-center', description: 'Tengah bawah di atas panel' },
-  { label: 'Top Toolbar', value: 'top-bar', description: 'Ruang kosong atas dekat Title Bar' },
 ];
 
 let floatingOverlay = null;
@@ -34,12 +43,14 @@ let statusBarItem = null;
 let statusTimer = null;
 let lastFileUri = '';
 let lastTriggerMs = 0;
+let typingHits = 0;
+let lastChargeMs = 0;
 
 function readOverlayConfig() {
   const cfg = vscode.workspace.getConfiguration('kurostackManga.overlay');
   return {
     enabled: cfg.get('enabled', true),
-    position: cfg.get('position', 'explorer-bottom'),
+    position: cfg.get('position', 'top-bar'),
     statusBarSfx: cfg.get('statusBarSfx', true),
     explorerBadge: cfg.get('explorerBadge', true),
     uiMotion: cfg.get('uiMotion', true),
@@ -50,14 +61,30 @@ function readActiveTheme() {
   return vscode.workspace.getConfiguration('workbench').get('colorTheme', 'KuroStack: Seinen Ink Dark');
 }
 
-function syncGeneratedUiCss(context) {
-  if (!context || !context.globalStorageUri || !context.globalStorageUri.fsPath) {
-    return null;
+function readSidebarLocation() {
+  return vscode.workspace.getConfiguration('workbench').get('sideBar.location', 'left');
+}
+
+function refreshPatchedUiCss() {
+  try {
+    const appRoot = vscode.env.appRoot;
+    if (!isWorkbenchPatched(appRoot)) return false;
+    const uiCfg = vscode.workspace.getConfiguration('kurostackManga.uiAnimations');
+    enableWorkbenchUiCss(appRoot, {
+      themeName: readActiveTheme(),
+      focusDimming: Boolean(uiCfg.get('focusDimming', false)),
+    });
+    return true;
+  } catch {
+    return false;
   }
-  const themeName = readActiveTheme();
-  const uiCfg = vscode.workspace.getConfiguration('kurostackManga.uiAnimations');
-  const focusDimming = Boolean(uiCfg.get('focusDimming', false));
-  return writeMangaUiCss(context.globalStorageUri.fsPath, { themeName, focusDimming });
+}
+
+async function promptReload(message) {
+  const action = await vscode.window.showInformationMessage(message, 'Reload Window');
+  if (action === 'Reload Window') {
+    await vscode.commands.executeCommand('workbench.action.reloadWindow');
+  }
 }
 
 async function applyNativeSmoothMotion() {
@@ -81,7 +108,7 @@ function fireMangaEvent(kind, { uri = null, tag = '' } = {}) {
   if (!cfg.enabled) return;
 
   const now = Date.now();
-  if (kind !== 'save' && kind !== 'clash' && kind !== 'file' && now - lastTriggerMs < 160) {
+  if (kind !== 'save' && kind !== 'clash' && kind !== 'awaken' && kind !== 'finalForm' && kind !== 'file' && now - lastTriggerMs < 160) {
     return;
   }
   lastTriggerMs = now;
@@ -116,16 +143,6 @@ function fireMangaEvent(kind, { uri = null, tag = '' } = {}) {
   }
 }
 
-async function appendCssImportSetting(section, key, cssUri) {
-  const cfg = vscode.workspace.getConfiguration(section);
-  const current = cfg.get(key, []);
-  const filtered = (Array.isArray(current) ? current : []).filter(
-    (u) => typeof u === 'string' && !u.includes('kurostack-manga-ui.css')
-  );
-  filtered.push(cssUri);
-  await cfg.update(key, filtered, vscode.ConfigurationTarget.Global);
-}
-
 async function toggleOverlayEnabled() {
   const cfg = vscode.workspace.getConfiguration('kurostackManga.overlay');
   const nextEnabled = !cfg.get('enabled', true);
@@ -144,6 +161,7 @@ async function toggleOverlayEnabled() {
 function activate(context) {
   const initialCfg = readOverlayConfig();
   const initialTheme = readActiveTheme();
+  const initialSidebarSide = readSidebarLocation();
   if (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document) {
     lastFileUri = vscode.window.activeTextEditor.document.uri.toString();
   }
@@ -154,6 +172,7 @@ function activate(context) {
     extensionPath: context.extensionPath,
     themeName: initialTheme,
     position: initialCfg.position,
+    sidebarSide: initialSidebarSide,
     enabled: initialCfg.enabled,
     onLog: (line) => outputChannel.appendLine(line),
   });
@@ -165,11 +184,6 @@ function activate(context) {
     if (vscode.window.state && vscode.window.state.focused === false) {
       floatingOverlay.updateFocus(false);
     }
-  }
-  try {
-    syncGeneratedUiCss(context);
-  } catch {
-    // Ignore pre-generation failure in restricted hosts.
   }
 
   explorerBadgeProvider = new ExplorerBadgeProvider({
@@ -219,6 +233,16 @@ function activate(context) {
         uri: event.document.uri,
         tag: kind === 'paste' ? 'PASTE' : 'CUT',
       });
+    } else if (event.contentChanges && event.contentChanges.length > 0) {
+      typingHits += 1;
+      const now = Date.now();
+      if (typingHits >= 12 && now - lastChargeMs >= 1800) {
+        typingHits = 0;
+        lastChargeMs = now;
+        if (readOverlayConfig().enabled && floatingOverlay) {
+          floatingOverlay.chargeCombo(1);
+        }
+      }
     }
   });
 
@@ -235,21 +259,16 @@ function activate(context) {
       }
       setRestingStatusBar(nextCfg.enabled);
     }
+    if (event.affectsConfiguration('workbench.sideBar.location')) {
+      if (floatingOverlay) floatingOverlay.updateSidebarSide(readSidebarLocation());
+    }
     if (event.affectsConfiguration('workbench.colorTheme')) {
       const nextTheme = readActiveTheme();
       if (floatingOverlay) floatingOverlay.updateTheme(nextTheme);
-      try {
-        syncGeneratedUiCss(context);
-      } catch {
-        // Ignore CSS refresh error.
-      }
+      refreshPatchedUiCss();
     }
     if (event.affectsConfiguration('kurostackManga.uiAnimations')) {
-      try {
-        syncGeneratedUiCss(context);
-      } catch {
-        // Ignore CSS refresh error.
-      }
+      refreshPatchedUiCss();
     }
   });
 
@@ -278,6 +297,14 @@ function activate(context) {
     fireMangaEvent('clash', { tag: 'CLASH' });
   });
 
+  const awakenCmd = vscode.commands.registerCommand('kurostackManga.triggerAwakening', () => {
+    fireMangaEvent('awaken', { tag: 'BANKAI' });
+  });
+
+  const finalFormCmd = vscode.commands.registerCommand('kurostackManga.triggerFinalForm', () => {
+    fireMangaEvent('finalForm', { tag: 'STAGE 3' });
+  });
+
   const applyPresetCmd = vscode.commands.registerCommand('kurostackManga.applyPreset', async () => {
     const picked = await vscode.window.showQuickPick(THEME_CHOICES, {
       title: 'KuroStack Manga Preset',
@@ -300,62 +327,41 @@ function activate(context) {
     await applyNativeSmoothMotion();
 
     if (floatingOverlay) floatingOverlay.updateTheme(picked.label);
-    try {
-      syncGeneratedUiCss(context);
-    } catch {
-      // Ignore CSS refresh error.
-    }
+    refreshPatchedUiCss();
     vscode.window.showInformationMessage(
       `${picked.label}, Manga Ink Icons, dan animasi caret/scrolling mulus aktif. Font memakai fallback otomatis jika JetBrains Mono / Cascadia Code / Fira Code belum terpasang di OS.`
     );
   });
 
   const setupUiCssCmd = vscode.commands.registerCommand('kurostackManga.setupUiCss', async () => {
-    const generated = syncGeneratedUiCss(context);
-    if (!generated) {
-      vscode.window.showErrorMessage('Gagal membuat stylesheet KuroStack Manga UI CSS.');
-      return;
-    }
-
-    const customUiExt = vscode.extensions.getExtension('subframe7536.custom-ui-style');
-    const customCssExt = vscode.extensions.getExtension('be5invis.vscode-custom-css');
+    const appRoot = vscode.env.appRoot;
+    const active = isWorkbenchPatched(appRoot);
     const picks = [
       {
-        id: 'native',
-        label: '$(sparkle) Aktifkan Smooth Caret & Scrolling Bawaan',
-        description: 'Zero ekstra ekstensi, langsung aktif sekarang',
+        id: 'enable',
+        label: `$(zap) ${active ? 'Update / Re-apply' : 'Enable'} Manga UI Animations (Built-in)`,
+        description: 'Langsung pasang animasi CSS tema aktif tanpa Custom UI Style',
       },
       {
-        id: 'custom-ui-style',
-        label: '$(paintcan) Hubungkan ke Custom UI Style (DOM Chrome CSS)',
-        description: customUiExt
-          ? 'Terpasang: otomatis isi custom-ui-style.external.imports'
-          : 'Salin file URI & panduan pasang subframe7536.custom-ui-style',
+        id: 'disable',
+        label: '$(circle-slash) Disable Manga UI Animations',
+        description: 'Hapus blok CSS KuroStack dari workbench HTML',
+      },
+      {
+        id: 'restore',
+        label: '$(history) Restore Original Workbench Backup',
+        description: 'Kembalikan file workbench HTML asli dari backup (.kurostack.bak)',
+      },
+      {
+        id: 'native',
+        label: '$(sparkle) Smooth Caret & Scrolling Only (No Patch)',
+        description: 'Aktifkan animasi editor bawaan tanpa menyentuh file instalasi IDE',
       },
     ];
-    if (customCssExt) {
-      picks.push({
-        id: 'custom-css-loader',
-        label: '$(plug) Hubungkan ke Custom CSS and JS Loader',
-        description: 'Terpasang: otomatis isi vscode_custom_css.imports',
-      });
-    }
-    picks.push(
-      {
-        id: 'copy',
-        label: '$(clippy) Salin URI Stylesheet (file:///)',
-        description: generated.cssUri,
-      },
-      {
-        id: 'open',
-        label: '$(file-code) Buka File kurostack-manga-ui.css',
-        description: generated.cssPath,
-      }
-    );
 
     const choice = await vscode.window.showQuickPick(picks, {
-      title: 'KuroStack Manga UI Animations (Style vscode-animations)',
-      placeHolder: 'Pilih metode animasi UI bertema KuroStack',
+      title: 'KuroStack Manga UI Animations (Built-in)',
+      placeHolder: 'Pilih tindakan untuk animasi UI KuroStack',
     });
     if (!choice) return;
 
@@ -367,38 +373,68 @@ function activate(context) {
       return;
     }
 
-    if (choice.id === 'custom-ui-style') {
-      if (!customUiExt) {
-        await vscode.env.clipboard.writeText(generated.cssUri);
-        vscode.window.showInformationMessage(
-          `Ekstensi "subframe7536.custom-ui-style" belum terpasang. URI CSS sudah disalin (${generated.cssUri}); pasang ekstensi Custom UI Style terlebih dulu lalu jalankan perintah ini lagi.`
+    try {
+      const runWithElevationFallback = async (directFn, elevatedFn) => {
+        try {
+          return directFn();
+        } catch (err) {
+          if (process.platform === 'win32' && isPermissionError(err)) {
+            const pick = await vscode.window.showWarningMessage(
+              'Folder instalasi IDE dilindungi Windows (Program Files). Jalankan dengan izin Administrator (UAC) sekarang?',
+              'Run as Administrator (UAC)'
+            );
+            if (pick !== 'Run as Administrator (UAC)') return null;
+            return await elevatedFn();
+          }
+          throw err;
+        }
+      };
+
+      if (choice.id === 'enable') {
+        await applyNativeSmoothMotion();
+        const uiCfg = vscode.workspace.getConfiguration('kurostackManga.uiAnimations');
+        const opts = {
+          themeName: readActiveTheme(),
+          focusDimming: Boolean(uiCfg.get('focusDimming', false)),
+        };
+        const res = await runWithElevationFallback(
+          () => enableWorkbenchUiCss(appRoot, opts),
+          () => enableWorkbenchUiCssElevated(appRoot, opts)
         );
-        return;
+        if (!res) return;
+        await promptReload(
+          "KuroStack Manga UI Animations aktif di workbench. Reload/Restart IDE untuk menerapkan. Jika muncul banner 'installation appears to be corrupt', klik ikon gear lalu Don't Show Again."
+        );
+      } else if (choice.id === 'disable') {
+        const res = await runWithElevationFallback(
+          () => disableWorkbenchUiCss(appRoot),
+          () => disableWorkbenchUiCssElevated(appRoot)
+        );
+        if (!res) return;
+        if (res.changed) {
+          await promptReload('KuroStack Manga UI Animations dinonaktifkan. Reload IDE untuk melihat perubahan.');
+        } else {
+          vscode.window.showInformationMessage('KuroStack Manga UI Animations sedang tidak aktif di workbench.');
+        }
+      } else if (choice.id === 'restore') {
+        const res = await runWithElevationFallback(
+          () => restoreWorkbenchBackup(appRoot),
+          () => restoreWorkbenchBackupElevated(appRoot)
+        );
+        if (!res) return;
+        await promptReload(
+          res.restoredFromBackup
+            ? 'File workbench HTML asli berhasil dipulihkan dari backup. Reload IDE untuk menerapkan.'
+            : 'Blok CSS KuroStack dihapus (backup .kurostack.bak tidak ditemukan). Reload IDE untuk menerapkan.'
+        );
       }
-      await appendCssImportSetting('custom-ui-style', 'external.imports', generated.cssUri);
-      vscode.window.showInformationMessage(
-        'KuroStack Manga UI CSS ditambahkan ke Custom UI Style. Jalankan "Custom UI Style: Reload" (atau Reload Window) untuk menerapkan animasi DOM.'
-      );
-      return;
-    }
-
-    if (choice.id === 'custom-css-loader') {
-      await appendCssImportSetting('vscode_custom_css', 'imports', generated.cssUri);
-      vscode.window.showInformationMessage(
-        'KuroStack Manga UI CSS ditambahkan ke Custom CSS and JS Loader. Jalankan "Reload Custom CSS and JS" untuk menerapkan.'
-      );
-      return;
-    }
-
-    if (choice.id === 'copy') {
-      await vscode.env.clipboard.writeText(generated.cssUri);
-      vscode.window.showInformationMessage(`URI disalin: ${generated.cssUri}`);
-      return;
-    }
-
-    if (choice.id === 'open') {
-      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(generated.cssPath));
-      await vscode.window.showTextDocument(doc);
+    } catch (err) {
+      const msg = isPermissionError(err)
+        ? 'Izin tulis ke folder instalasi IDE ditolak (EACCES/EPERM). Jalankan IDE sebagai Administrator sekali untuk Enable/Disable/Restore.'
+        : err && err.message
+          ? err.message
+          : String(err);
+      vscode.window.showErrorMessage(`KuroStack Manga UI Animator gagal: ${msg}`);
     }
   });
 
@@ -416,6 +452,8 @@ function activate(context) {
     toggleCmd,
     moveCmd,
     clashCmd,
+    awakenCmd,
+    finalFormCmd,
     applyPresetCmd,
     setupUiCssCmd,
     { dispose: () => deactivate() }

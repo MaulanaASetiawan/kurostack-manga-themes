@@ -2,7 +2,7 @@
 
 <p><img src="assets/icon.png" width="96" height="96" alt="Logo KuroStack Theme" /></p>
 
-Ekstensi tema gelap bertema manga oleh Kuro Kage untuk Antigravity IDE dan VS Code. Seluruh tema, paket ikon SVG, overlay desktop Windows WPF, dan stylesheet CSS dikemas sebagai paket `.vsix` standar tanpa mengubah berkas instalasi IDE (`app.asar`) atau membuka port debug.
+Ekstensi tema gelap bertema manga oleh Kuro Kage untuk Antigravity IDE dan VS Code. Secara bawaan, tiga varian tema warna, 92 ikon Manga Ink SVG, badge Explorer, ticker Status Bar, smooth scrolling, dan overlay duel samurai Windows WPF berjalan langsung tanpa mengubah berkas instalasi IDE (`app.asar` atau `product.json`) dan tanpa izin Administrator. Animasi UI workbench lewat CSS (Layer 2) bersifat opsional dan dapat diaktifkan atau dibersihkan kembali kapan saja.
 
 ## Varian tema warna
 
@@ -18,15 +18,15 @@ Ketiga tema memakai latar gelap dengan kontras teks dan sintaks minimal WCAG AA 
 
 ![Ikon file Manga Ink dan badge Katakana Explorer](assets/media/manga-icons.gif)
 
-Paket ikon `KuroStack: Manga Ink Icons` mengganti ikon folder dan tipe file (seperti JS, TS, Python, JSON, Markdown, CSS, HTML, dan konfigurasi Git) dengan siluet bergaris tinta tebal. Ketika Anda membuka file, menyimpan (`Ctrl+S`), melakukan paste blok kode, atau menghapus baris, badge Katakana dua huruf (`カチ`, `シュ`, `ドン`, `ズバ`) berkedip selama satu detik di sebelah nama file di Explorer.
+Paket ikon `KuroStack: Manga Ink Icons` memuat 92 ikon SVG yang terdiri dari 20 jenis folder (40 ikon tertutup dan terbuka) dengan stempel Kanji Hanko, seperti `src`, `components`, `tests`, `assets`, `api`, `docs`, `config`, `scripts`, `hooks`, `utils`, `styles`, `public`, `types`, `dist`, `github`, `vscode`, dan `node_modules`. Terdapat juga 52 logo file tanpa kotak pembungkus (*borderless full-bleed*) agar terbaca tajam pada ukuran kecil: membedakan `.tsx` dan `.jsx`, serta mencakup JavaScript, TypeScript, Python, Rust, Go, Java, C/C++, C#, Vue, Svelte, Astro, Angular, Next.js, Vite, Tailwind, Sass, PHP, Ruby, Kotlin, Swift, Dart, Lua, GraphQL, Prisma, Docker, SQL, JSON, YAML, XML, SVG, Markdown, HTML, CSS, konfigurasi Git, lockfile, test/spec, `.vsix`, dan berkas media. Ketika Anda membuka file, menyimpan (`Ctrl+S`), melakukan paste blok kode, atau menghapus baris, badge Katakana dua huruf (`カチ`, `シュ`, `ドン`, `ズバ`) berkedip selama satu detik di sebelah nama file di Explorer.
 
 ## Duel samurai Aseprite (overlay Windows)
 
 ![Animasi duel samurai Kuro dan Kage](assets/media/samurai-duel-choreography.gif)
 
-Dua petarung pixel-art `48x48` (`Kuro` dan `Kage`, masing-masing 14 frame dengan pose idle, crouch, lunge, slash, thrust, high-parry, recover, guard, recoil, dash, dan jump-slash, ditambah 12 frame sprite efek VFX) melayang lewat jendela WPF transparan *click-through* di atas IDE pada Windows 10 dan Windows 11. Jendela overlay melacak posisi Antigravity IDE atau VS Code yang aktif dan otomatis bersembunyi saat IDE diminimize atau saat Anda berpindah ke aplikasi lain.
+Dua petarung pixel-art `48x48` (`Kuro` dan `Kage`, masing-masing 14 frame per tahap evolusi untuk pose idle, crouch, lunge, slash, thrust, high-parry, recover, guard, recoil, dash, dan jump-slash, ditambah sprite efek VFX) melayang lewat jendela WPF transparan *click-through* di atas IDE pada Windows 10 dan Windows 11. Jendela overlay melacak posisi Antigravity IDE atau VS Code yang aktif dan otomatis bersembunyi saat IDE diminimize atau saat Anda berpindah ke aplikasi lain.
 
-Delapan koreografi pertarungan berputar tanpa mengulang jurus yang sama berturut-turut:
+Tersedia 16 koreografi dan jurus dalam 3 tahap evolusi yang berputar tanpa mengulang jurus yang sama berturut-turut:
 
 1. `kuro_rush_kage_parry`: Kuro melesat maju, Kage menangkis dengan percikan emas, lalu membalas hingga Kuro terpental mundur.
 2. `kage_aerial_cleave`: Kage melompat tinggi dan menebas ke bawah ke arah pertahanan atas Kuro.
@@ -36,8 +36,14 @@ Delapan koreografi pertarungan berputar tanpa mengulang jurus yang sama berturut
 6. `heavy_clash`: bentrokan di tengah arena dengan jeda hentakan (hitstop `50-85 ms`), getar mikro, dan seluncuran mundur berdebu.
 7. `twin_blade_cyclone`: keduanya melompat bersamaan dan beradu pedang di udara tepat di tengah layar.
 8. `counter_parry_finisher`: Kuro menangkis serangan cepat Kage dengan shockwave cyan, lalu melesat melewatinya untuk tebasan penutup.
+9. `crimson_getsuga_barrage`: adu gelombang tebasan sabit merah dan cyan dari jarak jauh.
+10. `raijin_thunder_drop`: Kage melompat lalu menjatuhkan sambaran petir vertikal dari langit ke pertahanan Kuro.
+11. Stage 2 Dual Awakening (`bankai_beam_clash` dan `asura_raijin_judgement`): saat combo mencapai `Combo >= 8` atau dipicu lewat `Trigger Dual Awakening`, Kuro berubah menjadi **Crimson Asura** dan Kage menjadi **Thunder Raijin** dengan adu beam energi serta tebasan dimensi beruntun.
+12. Stage 3 Final Form (`susanoo_raijin_domain`, `oni_odachi_cataclysm`, `raijin_taiko_barrage`, dan `celestial_eclipse_finisher`): saat combo terus terisi di Stage 2 atau dipicu lewat `Trigger Final Form`, keduanya bertransformasi menjadi **Oni Warlord Kuro** (armor zirah, jubah api, topeng Oni, Odachi raksasa) melawan **Celestial Raijin Kage** (rambut petir putih-cyan, lingkaran drum Taiko melayang, jubah melayang, pedang petir ganda) dengan serangan pilar energi, rentetan bola petir, dan overdrive beam clash.
 
-Setiap benturan kuat memicu cincin shockwave mengembang, percikan logam bergravitasi, kepulan debu pijakan, bayangan kecepatan (afterimage), garis tebasan inti putih, dan bara api kecil yang mengapung di sekitar lantai duel. Lokasi arena bisa dipindah ke `explorer-bottom` (bawah Explorer), `bottom-right` (kanan bawah di atas Status Bar), `bottom-center` (tengah bawah), atau `top-bar` (toolbar atas).
+Saat Anda fokus mengetik di satu file saja, setiap sekitar 12 edit akan mengisi combo duel secara senyap di latar belakang tanpa memunculkan teks Katakana di atas baris kode, sehingga transformasi Stage 2 dan Stage 3 tetap bisa tercapai meski Anda tidak berpindah file. Jika aktivitas berhenti, Stage 2 otomatis kembali ke Stage 1 setelah idle 10 detik dan Stage 3 kembali ke normal setelah idle 12 detik, dengan batas perpanjangan aktif maksimal 15 detik.
+
+Setiap benturan kuat memicu cincin shockwave mengembang, percikan logam bergravitasi, kepulan debu pijakan, bayangan kecepatan (afterimage), garis tebasan inti putih, dan bara api kecil di sekitar lantai duel. Lokasi arena bawaan berada di `top-bar` (toolbar atas) dan bisa dipindah ke `explorer-bottom` (bawah Explorer, otomatis mengikuti lokasi Primary Side Bar kiri atau kanan sesuai pengaturan `workbench.sideBar.location`), `bottom-right` (kanan bawah di atas Status Bar), atau `bottom-center` (tengah bawah).
 
 ## Efek Katakana dan animasi bingkai IDE (Layer 1)
 
@@ -45,7 +51,7 @@ Setiap benturan kuat memicu cincin shockwave mengembang, percikan logam bergravi
 
 Seluruh efek berikut berjalan langsung sejak ekstensi dipasang tanpa ekstensi tambahan dan tanpa menghalangi area penulisan kode:
 
-- Burst Katakana (`カチッ!`, `ゴゴゴ!`, `ドン!!`, `ズバッ!`) muncul di sekitar kursor saat Anda mengklik file Explorer, tab Chrome luar, atau Terminal, serta di atas arena duel ketika dipicu dari keyboard.
+- Burst Katakana (`カチッ!`, `ゴゴゴ!`, `ドン!!`, `ズバッ!`) muncul di sekitar kursor saat Anda mengklik file Explorer (baik ketika sidebar berada di kiri maupun kanan), tab Chrome luar, atau Terminal, serta tepat di bawah arena duel `top-bar` atau di atas arena bawah ketika dipicu dari keyboard, sehingga tidak menutupi area penulisan kode.
 - Pita tinta horizontal menyapu di baris Tab Bar atas (`Spawn-TabSweep`) saat membuka atau berpindah file.
 - Speedlines manga dan kilatan bingkai tipis `2px` di pinggir luar jendela IDE (`Spawn-CornerSpeedlines` dan `Spawn-BorderPulse`) menyala singkat ketika Anda menyimpan, menghapus blok besar, membuka Terminal, atau memicu `Clash`.
 - Ticker Status Bar di bagian bawah ikut menampilkan Katakana dan tag tipe file sementara.
@@ -53,7 +59,7 @@ Seluruh efek berikut berjalan langsung sejak ekstensi dipasang tanpa ekstensi ta
 
 ## Animasi UI workbench lewat CSS (Layer 2 opsional)
 
-Ekstensi ini menulis berkas `kurostack-manga-ui.css` di folder `globalStorageUri` sesuai palet tema yang sedang dipakai agar elemen DOM workbench IDE ikut beranimasi tanpa memodifikasi `app.asar` secara langsung. Seluruh aturan otomatis berhenti ketika OS memakai `prefers-reduced-motion: reduce`.
+Ekstensi ini memiliki injector CSS bawaan bertema KuroStack untuk mengaktifkan animasi DOM workbench IDE langsung tanpa ekstensi tambahan. Seluruh aturan otomatis berhenti ketika OS memakai `prefers-reduced-motion: reduce`.
 
 ### Command Palette
 
@@ -103,43 +109,63 @@ Ikon Activity Bar membesar dan berpendar saat disentuh kursor sambil memantul ke
 
 Jika `kurostackManga.uiAnimations.focusDimming` diaktifkan, grup editor split yang tidak sedang fokus otomatis meredup ke `opacity: 0.78` supaya fokus mata tertuju ke panel kerja yang aktif.
 
-Cara mengaktifkan Layer 2:
+Cara mengaktifkan Layer 2 (opsional, tanpa ekstensi tambahan):
 
-1. Pasang ekstensi pendamping `Custom UI Style` (`subframe7536.custom-ui-style`) dari panel Extensions.
-2. Buka Command Palette (`Ctrl+Shift+P`), jalankan `KuroStack Manga: Setup Manga UI Animations (CSS)`, lalu pilih `Hubungkan ke Custom UI Style (DOM Chrome CSS)`.
-3. Jalankan `Custom UI Style: Reload` untuk memuat stylesheet ke workbench IDE.
+1. Buka Command Palette (`Ctrl+Shift+P`), lalu jalankan `KuroStack Manga: Manga UI Animations (Enable / Disable / Restore)`.
+2. Pilih `Enable Manga UI Animations (Built-in)`, lalu klik `Reload Window`.
+3. Untuk mematikan atau mengembalikan kondisi awal, jalankan perintah yang sama lalu pilih `Disable Manga UI Animations` atau `Restore Original Workbench Backup`.
 
-Karena `Custom UI Style` menyisipkan stylesheet luar ke workbench Electron, IDE dapat memunculkan peringatan instalasi rusak sekali setelah reload; pilih ikon gear lalu klik `Don't Show Again`. Jalankan ulang `Custom UI Style: Reload` setiap kali Antigravity IDE memperbarui versi, atau jalankan `Custom UI Style: Disable` untuk mematikannya kembali.
+Detail soal izin UAC Windows dan peringatan bawaan IDE setelah mengaktifkan Layer 2 dijelaskan pada bagian di bawah ini.
+
+## Keamanan, izin UAC, dan peringatan IDE
+
+Berikut hal yang perlu Anda ketahui supaya jelas apa yang berjalan di perangkat Anda:
+
+1. **Mode bawaan tanpa menyentuh file instalasi IDE**: Tema warna, 92 ikon Manga Ink, smooth caret dan scrolling bawaan, badge Explorer, ticker Status Bar, serta overlay duel samurai WPF tidak memodifikasi berkas instalasi Antigravity IDE maupun VS Code dan tidak meminta izin Administrator.
+2. **Apa yang diubah saat Layer 2 diaktifkan**: Jika Anda memilih menyalakan `Enable Manga UI Animations (Built-in)`, ekstensi hanya menyisipkan satu blok `<style id="kurostack-manga-ui">` di antara penanda `<!-- KUROSTACK-MANGA-UI-START -->` dan `<!-- KUROSTACK-MANGA-UI-END -->` ke dalam berkas `workbench.esm.html` (atau `workbench.html`), sambil menyimpan salinan bersih asli ke `workbench.esm.html.kurostack.bak`. Ekstensi ini tidak mengubah `app.asar`, tidak memodifikasi checksum `product.json`, dan tidak mengirim data apa pun ke luar perangkat.
+3. **Kenapa muncul prompt `Run as Administrator (UAC)` di Windows**: Prompt `"Folder instalasi IDE dilindungi Windows (Program Files). Jalankan dengan izin Administrator (UAC) sekarang?"` hanya muncul jika Antigravity IDE atau VS Code terpasang di `C:\Program Files\` dan Anda menjalankan Enable, Disable, atau Restore untuk Layer 2. Pengguna User Installer (`%LOCALAPPDATA%`) tidak akan melihat prompt ini. Skrip elevasi hanya berjalan setelah Anda mengklik tombol `Run as Administrator (UAC)`, dan hanya menyalin atau memulihkan berkas HTML workbench serta backup `.kurostack.bak`.
+4. **Kenapa muncul peringatan `"Your Code installation appears to be corrupt. Please reinstall."`**: Setelah Layer 2 diaktifkan, Electron/VS Code mencocokkan checksum `workbench.esm.html` dengan daftar checksum di `product.json`. Karena ada satu blok `<style>` tambahan, IDE memunculkan banner ini sebagai pemeriksaan standar. Instalasi IDE Anda tidak rusak, dan ekstensi sengaja tidak memanipulasi `product.json` demi keamanan. Klik ikon **gerigi (Settings)** di sebelah tombol tutup `X`, lalu pilih **`Don't Show Again`** agar banner tidak muncul lagi (jangan hanya menekan `X`).
+5. **Cara kembali bersih 100% dan perilaku saat IDE update**: Kapan saja Anda ingin mengembalikan UI ke kondisi semula, jalankan `KuroStack Manga: Manga UI Animations (Enable / Disable / Restore)`, pilih `Disable Manga UI Animations` (menghapus blok penanda KuroStack saja tanpa mengganggu modifikasi lain) atau `Restore Original Workbench Backup` (mengembalikan berkas asli dari `.kurostack.bak`), lalu klik `Reload Window`. Ketika Antigravity IDE atau VS Code memperbarui versi secara otomatis, berkas workbench kembali ke bawaan IDE sehingga Anda cukup menjalankan `Enable Manga UI Animations (Built-in)` lagi jika ingin mengaktifkannya kembali.
 
 ## Instalasi
 
+### Dari Marketplace (Open VSX atau Visual Studio Marketplace)
+
+1. Buka panel Extensions (`Ctrl+Shift+X`).
+2. Cari `KuroStack Theme - Manga Themes` atau masukkan ID `maulanaasetiawan.kurostack-manga-theme` (tersedia di Open VSX untuk Antigravity IDE, Cursor, dan VSCodium, serta di Visual Studio Marketplace untuk VS Code).
+3. Klik **Install**, lalu buka Command Palette (`Ctrl+Shift+P`), jalankan `KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)`, dan pilih salah satu tema KuroStack.
+4. Jika ingin mengaktifkan animasi DOM Layer 2, ikuti langkah pada bagian Layer 2 di atas.
+
+### Instalasi manual lewat file `.vsix`
+
 1. Buka panel Extensions (`Ctrl+Shift+X`).
 2. Klik menu titik tiga (`...`) di kanan atas panel Extensions, lalu pilih `Install from VSIX...`.
-3. Pilih berkas `kurostack-manga-theme-0.1.1.vsix`.
-4. Buka Command Palette (`Ctrl+Shift+P`), jalankan `KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)`, lalu pilih salah satu tema KuroStack.
-5. Jika ingin mengaktifkan animasi DOM Layer 2, ikuti langkah di bagian Layer 2 di atas.
+3. Pilih berkas `.vsix` rilis terbaru (misalnya `kurostack-manga-theme-0.2.1.vsix` atau versi terbaru dari halaman Releases).
+4. Jalankan `KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)` dari Command Palette (`Ctrl+Shift+P`).
 
 ## Perintah
 
 | Perintah | Fungsi |
 | :--- | :--- |
 | `KuroStack Manga: Apply Manga Preset (Theme + Icons + Font)` | Mengaktifkan varian tema pilihan, Manga Ink Icons, stack font coding, ligatures, smooth caret, dan smooth scrolling |
-| `KuroStack Manga: Setup Manga UI Animations (CSS)` | Menyiapkan `kurostack-manga-ui.css` bertema KuroStack dan menyambungkannya ke `Custom UI Style` atau `Custom CSS and JS Loader` |
+| `KuroStack Manga: Manga UI Animations (Enable / Disable / Restore)` | Mengaktifkan, menonaktifkan, atau memulihkan backup animasi CSS UI workbench bawaan KuroStack |
 | `KuroStack Manga: Toggle Floating Overlay & SFX` | Menyalakan atau mematikan floating overlay dan efek Katakana |
 | `KuroStack Manga: Move Floating Overlay Position` | Memindahkan posisi arena duel (`explorer-bottom`, `bottom-right`, `bottom-center`, `top-bar`) |
 | `KuroStack Manga: Trigger Samurai Clash` | Memicu koreografi bentrokan katana secara langsung |
+| `KuroStack Manga: Trigger Dual Awakening (Stage 2 Bankai)` | Memicu transformasi Stage 2 Kuro vs Kage plus adu Beam Clash |
+| `KuroStack Manga: Trigger Final Form (Stage 3 Transcendent)` | Memicu transformasi penuh Stage 3 Oni Warlord vs Celestial Raijin dan jurus eksklusif |
 
 ## Pengaturan
 
 | Setting | Default | Keterangan |
 | :--- | :--- | :--- |
 | `kurostackManga.overlay.enabled` | `true` | Aktifkan atau matikan floating samurai overlay (Windows) dan efek Katakana |
-| `kurostackManga.overlay.position` | `"explorer-bottom"` | Lokasi arena duel melayang di atas jendela IDE |
+| `kurostackManga.overlay.position` | `"top-bar"` | Lokasi arena duel melayang di atas jendela IDE |
 | `kurostackManga.overlay.statusBarSfx` | `true` | Tampilkan kilasan Katakana SFX di Status Bar bawah |
 | `kurostackManga.overlay.explorerBadge` | `true` | Tampilkan badge Katakana 2 huruf sementara di samping file Explorer |
 | `kurostackManga.overlay.uiMotion` | `true` | Aktifkan sapuan Tab Bar atas, speedlines 4 sudut, dan kilatan bingkai luar IDE |
-| `kurostackManga.uiAnimations.focusDimming` | `false` | Redupkan split editor tidak aktif pada `kurostack-manga-ui.css` |
+| `kurostackManga.uiAnimations.focusDimming` | `false` | Redupkan split editor tidak aktif saat animasi UI bawaan KuroStack aktif |
 
 ## Kompatibilitas OS dan font
 
-Floating Desktop Overlay WPF berjalan di Windows 10 dan Windows 11. Di macOS dan Linux, tema warna, Manga Ink Icons, badge Explorer, ticker Status Bar, smooth scrolling bawaan, serta generator CSS Layer 2 tetap berfungsi tanpa overlay WPF desktop. Perintah preset juga mengatur `editor.fontFamily` ke `'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace`, sehingga editor otomatis memakai fallback font lokal jika salah satunya belum terpasang.
+Floating Desktop Overlay WPF berjalan di Windows 10 dan Windows 11. Di macOS dan Linux, tema warna, Manga Ink Icons, badge Explorer, ticker Status Bar, smooth scrolling bawaan, serta injector CSS Layer 2 bawaan tetap berfungsi tanpa overlay WPF desktop. Perintah preset juga mengatur `editor.fontFamily` ke `'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace`, sehingga editor otomatis memakai fallback font lokal jika salah satunya belum terpasang.
